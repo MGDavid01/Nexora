@@ -23,7 +23,7 @@ Reglas que el SRS afirma o que el equipo cerró.
 - Cuando: un usuario autenticado entra a una función.
 - Entonces: solo ve y ejecuta lo de su lugar: `cliente`; `empresa` (`administrativo` o `tecnico`); `negocio` (`administrativo_campo`); o administrador de plataforma.
 - La API autentica con JWT o API key a clientes web y a dispositivos autorizados.
-- Con el perfil bloqueado por tres marcas distintas, ninguno de sus usuarios opera. Esa cuenta no puede crear ni unirse a otro perfil. El administrador de plataforma levanta el bloqueo cuando Nexora atiende el contacto. El conteo de marcas no vuelve a cero al desbloquear. Tres marcas son bloqueo, no baja (ADR-032).
+- Con el perfil bloqueado por tres marcas, ninguno de sus usuarios opera. Esa cuenta no puede crear ni unirse a otro perfil. El administrador de plataforma levanta el bloqueo cuando Nexora atiende el contacto. El conteo de marcas no vuelve a cero al desbloquear. Tres marcas son bloqueo, no baja (ADR-032, ADR-048).
 
 ### RN-004 Publicar solicitud
 - Cuando: el usuario del perfil cliente publica soporte.
@@ -148,10 +148,11 @@ Lo mueven los usuarios del perfil proveedor (administrativo o técnico). Para pa
 
 ### RN-011 Advertencias y sanciones
 - Cuando: el administrador de plataforma registra una advertencia o una sanción contra un perfil cliente o proveedor.
-- Entonces: elige **una** causa del catálogo fijo y escribe una descripción detallada. Se notifica a ese perfil, se guarda y suma uno al mismo conteo. No bloquea en ese momento.
+- Entonces: elige **una** causa del catálogo fijo y escribe una descripción detallada. Se notifica a ese perfil y se guarda el acto. No bloquea en ese momento.
 - El notificado ve la etiqueta de la causa y la descripción, atribuidas al **equipo Nexora**, no al administrador concreto. El log interno sí registra qué admin actuó (RN-014).
-- A la tercera marca distinta de ese perfil: se bloquean todos sus usuarios y se les pide contactar a Nexora. Eso es bloqueo, no baja (ADR-032).
-- Una misma causa no suma más de una marca, sea advertencia o sanción. La identidad de la causa es el **código** del catálogo, por perfil. El texto de la descripción no crea otra marca. Diez participaciones `vencida` siguen siendo un solo `reiteracion_vencimiento_24h`.
+- **Advertencia:** no suma al conteo de sanciones (`conteo_marcas`). Suma una al ciclo actual del perfil (`advertencias_ciclo`, de 0 a 3). Al llegar a tres advertencias en el mismo ciclo, el sistema registra **una sanción automática** (misma causa que la última advertencia), reinicia el ciclo a cero y suma una al `conteo_marcas` (ADR-049).
+- **Sanción** (manual o automática): suma una al `conteo_marcas` y reinicia `advertencias_ciclo` a cero. A la **tercera sanción** de ese perfil se bloquean todos sus usuarios y se les pide contactar a Nexora. Eso es bloqueo, no baja (ADR-032). Tres advertencias equivalen a una sanción, no a un bloqueo directo.
+- Cada registro conserva su fila en historial, aunque el **código** del catálogo ya exista en ese perfil. El vencimiento de 24 h no crea la marca por sí solo: el administrador registra `reiteracion_vencimiento_24h` cuando juzga reiteración. El primer vencimiento no bloquea (RN-006).
 - Si el bloqueado es proveedor: deja de ser elegible, sus cotizaciones `enviada` pasan a `descartada` y sus plazos se detienen.
 - Si el bloqueado es cliente: sus solicitudes `abierta` pasan a `cancelada` y se aplica el cierre de participaciones y cotizaciones de RN-005 y RN-006.
 - Los servicios que ya están activos no se borran. Se avisa a la otra parte, que puede cancelarlos si el servicio sigue en `pendiente` o `en_curso`.

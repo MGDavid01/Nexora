@@ -12,7 +12,18 @@ import {
   type UsuarioDetalle,
   type UsuarioLista,
 } from "../api";
+import { Desplegable } from "../components/Desplegable";
 import { digitos, texto, validarContrasenaOpcional } from "../validarAlta";
+
+const OPCIONES_FUNCION = [
+  { valor: "administrativo", etiqueta: "Administrativo" },
+  { valor: "tecnico", etiqueta: "Técnico" },
+] as const;
+
+const OPCIONES_TIPO_MARCA = [
+  { valor: "advertencia", etiqueta: "Advertencia" },
+  { valor: "sancion", etiqueta: "Sanción" },
+] as const;
 
 export type TipoPerfil = "cliente" | "proveedor" | "plataforma";
 
@@ -204,10 +215,11 @@ export function FichaCuenta({
           {detalle.tipo_cuenta === "proveedor" || detalle.tipo_cuenta === "empresa" ? (
             <label className="campo-crm">
               Función
-              <select name="funcion" defaultValue={detalle.funcion ?? "administrativo"}>
-                <option value="administrativo">Administrativo</option>
-                <option value="tecnico">Técnico</option>
-              </select>
+              <Desplegable
+                name="funcion"
+                defaultValue={detalle.funcion ?? "administrativo"}
+                opciones={OPCIONES_FUNCION}
+              />
             </label>
           ) : null}
           <label className="campo-crm">
@@ -299,6 +311,7 @@ export function BloqueMarcas({
   const [aviso, setAviso] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [abriendoMarca, setAbriendoMarca] = useState(false);
+  const [codigoMarca, setCodigoMarca] = useState("");
   const codigosMarca = codigosMarcaPara(detalle.tipo_cuenta);
 
   useEffect(() => {
@@ -332,6 +345,7 @@ export function BloqueMarcas({
     try {
       const siguiente = await registrarMarca(detalle.id, datos);
       formulario.reset();
+      setCodigoMarca("");
       setAbriendoMarca(false);
       setAviso(
         siguiente.bloqueado
@@ -358,6 +372,8 @@ export function BloqueMarcas({
       </div>
       <VisualMarcas
         marcas={detalle.marcas}
+        conteoSanciones={detalle.conteo_marcas}
+        advertenciasCiclo={detalle.advertencias_ciclo}
         perfilNombre={detalle.perfil_nombre}
         bloqueado={detalle.bloqueado}
         compacto={compacto}
@@ -372,25 +388,21 @@ export function BloqueMarcas({
         >
           <label className="campo-crm">
             Tipo
-            <select name="tipo" defaultValue="advertencia">
-              <option value="advertencia">Advertencia</option>
-              <option value="sancion">Sanción</option>
-            </select>
+            <Desplegable name="tipo" defaultValue="advertencia" opciones={OPCIONES_TIPO_MARCA} />
           </label>
           <label className="campo-crm">
             Causa
-            <select name="codigo" required defaultValue="">
-              <option value="" disabled>
-                Elige del catálogo…
-              </option>
-              {codigosMarca.map((codigo) => (
-                <option key={codigo} value={codigo}>
-                  {detalle.marcas.some((m) => m.codigo === codigo)
-                    ? `${ETIQUETAS_MARCA[codigo]} (ya registrada)`
-                    : ETIQUETAS_MARCA[codigo]}
-                </option>
-              ))}
-            </select>
+            <Desplegable
+              name="codigo"
+              required
+              value={codigoMarca}
+              placeholder="Elige del catálogo…"
+              onChange={setCodigoMarca}
+              opciones={codigosMarca.map((item) => ({
+                valor: item,
+                etiqueta: ETIQUETAS_MARCA[item],
+              }))}
+            />
           </label>
           <label className="campo-crm">
             Descripción
@@ -414,31 +426,43 @@ export function BloqueMarcas({
 
 function VisualMarcas({
   marcas,
+  conteoSanciones,
+  advertenciasCiclo,
   perfilNombre,
   bloqueado,
   compacto = false,
 }: {
   marcas: Marca[];
+  conteoSanciones: number;
+  advertenciasCiclo: number;
   perfilNombre: string;
   bloqueado: boolean;
   compacto?: boolean;
 }) {
+  const sanciones = marcas.filter((m) => m.tipo === "sancion");
   return (
     <>
-      <div className="casillas-marcas" data-marcas={marcas.length} aria-label={`${marcas.length} de 3 marcas`}>
+      <div
+        className="casillas-marcas"
+        data-marcas={conteoSanciones}
+        aria-label={`${conteoSanciones} de 3 sanciones contabilizadas`}
+      >
         {[0, 1, 2].map((i) => {
-          const m = marcas[i];
-          const cls = m ? `casilla llena${m.tipo === "sancion" ? " sancion" : ""}` : "casilla";
+          const m = sanciones[i];
+          const cls = i < conteoSanciones ? `casilla llena${m?.tipo === "sancion" ? " sancion" : ""}` : "casilla";
           const titulo = m
-            ? `${m.tipo === "advertencia" ? "Advertencia" : "Sanción"}: ${m.etiqueta}`
-            : `Marca ${i + 1} vacía`;
+            ? `Sanción: ${m.etiqueta}`
+            : i < conteoSanciones
+              ? "Sanción registrada"
+              : `Sanción ${i + 1} vacía`;
           return <span key={i} className={cls} title={titulo} />;
         })}
       </div>
       <p className="crm-meta">
         {compacto
-          ? `${marcas.length} de 3. A la tercera se bloquean todas las cuentas del perfil.`
-          : `${marcas.length} de 3. Las marcas son del perfil ${perfilNombre}. A la tercera se bloquean todos sus usuarios.`}
+          ? `${conteoSanciones} de 3 sanciones. Tres advertencias en un ciclo generan una sanción automática. A la tercera sanción se bloquean todas las cuentas del perfil.`
+          : `${conteoSanciones} de 3 sanciones del perfil ${perfilNombre}. Ciclo actual: ${advertenciasCiclo} de 3 advertencias. Tres advertencias equivalen a una sanción automática. A la tercera sanción se bloquean todos sus usuarios.`}
+        {advertenciasCiclo > 0 && !bloqueado ? ` Advertencias en curso: ${advertenciasCiclo}/3.` : ""}
         {bloqueado ? " Este perfil está bloqueado." : ""}
       </p>
       {marcas.map((m) => (
@@ -558,17 +582,17 @@ export function RielFichaPerfil({
       <div className={`escalera-box${perfil.bloqueado ? " es-bloqueado" : ""}`}>
         <div className="escalera-tope">
           <span>Escalera de sanciones</span>
-          <span className="num">{perfil.conteo_marcas} /3 marcas</span>
+          <span className="num">{perfil.conteo_marcas} /3 sanciones</span>
         </div>
-        <div className="escalera-pista" role="img" aria-label={`${perfil.conteo_marcas} de 3 marcas`}>
+        <div className="escalera-pista" role="img" aria-label={`${perfil.conteo_marcas} de 3 sanciones`}>
           {tramos}
         </div>
         <div className="escalera-extremos">
-          <span>0 marcas</span>
+          <span>0 sanciones</span>
           <span>3 · bloqueo del perfil</span>
         </div>
         <p className="escalera-nota">
-          Las marcas son del perfil. A la tercera se bloquean todos sus usuarios.
+          Las advertencias no bloquean solas. Cada tres en un ciclo generan una sanción automática. A la tercera sanción se bloquean todos sus usuarios.
           {perfil.bloqueado ? " Este perfil está bloqueado." : ""}
         </p>
       </div>

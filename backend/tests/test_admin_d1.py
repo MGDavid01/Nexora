@@ -166,7 +166,8 @@ def test_marca_con_codigo_valido() -> None:
         descripcion="Abrió reclamaciones repetidas sin servicio.",
     )
     detalle = asyncio.run(registrar_marca(sesion, usuario.id, datos))
-    assert detalle.conteo_marcas == 1
+    assert detalle.conteo_marcas == 0
+    assert detalle.advertencias_ciclo == 1
     assert detalle.bloqueado is False
     marca = detalle.marcas[0]
     assert marca.tipo == TipoMarca.advertencia
@@ -178,7 +179,7 @@ def test_marca_con_codigo_valido() -> None:
     assert listado.marcas[0].codigo == CodigoMarca.uso_indebido_reclamacion
 
 
-def test_marca_duplicada_mismo_codigo_409() -> None:
+def test_marca_mismo_codigo_suma_otra_vez() -> None:
     sesion = SesionMemoria()
     usuario = _cliente(sesion)
     datos = MarcaIn(
@@ -190,13 +191,62 @@ def test_marca_duplicada_mismo_codigo_409() -> None:
     repetida = MarcaIn(
         tipo=TipoMarca.sancion,
         codigo=CodigoMarca.cancelacion_reiterada_servicio,
-        descripcion="Otro texto no crea otra marca",
+        descripcion="Otro incidente con la misma causa",
     )
-    with pytest.raises(HTTPException) as error:
-        asyncio.run(registrar_marca(sesion, usuario.id, repetida))
-    assert error.value.status_code == 409
+    detalle = asyncio.run(registrar_marca(sesion, usuario.id, repetida))
+    assert detalle.conteo_marcas == 1
+    assert detalle.bloqueado is False
+    assert len(detalle.marcas) == 2
     perfil = asyncio.run(sesion.get(PerfilCliente, usuario.perfil_cliente_id))
     assert perfil.conteo_marcas == 1
+    assert perfil.advertencias_ciclo == 0
+    assert perfil.bloqueado is False
+
+
+def test_tres_advertencias_generan_sancion_automatica() -> None:
+    sesion = SesionMemoria()
+    usuario = _cliente(sesion)
+    for indice in range(3):
+        detalle = asyncio.run(
+            registrar_marca(
+                sesion,
+                usuario.id,
+                MarcaIn(
+                    tipo=TipoMarca.advertencia,
+                    codigo=CodigoMarca.cancelacion_reiterada_servicio,
+                    descripcion=f"Advertencia {indice + 1}",
+                ),
+            )
+        )
+    assert detalle.conteo_marcas == 1
+    assert detalle.bloqueado is False
+    assert len(detalle.marcas) == 4
+    assert detalle.marcas[0].tipo == TipoMarca.sancion
+    perfil = asyncio.run(sesion.get(PerfilCliente, usuario.perfil_cliente_id))
+    assert perfil.conteo_marcas == 1
+    assert perfil.advertencias_ciclo == 0
+
+
+def test_tercera_marca_mismo_codigo_bloquea() -> None:
+    sesion = SesionMemoria()
+    usuario = _cliente(sesion)
+    for indice in range(3):
+        detalle = asyncio.run(
+            registrar_marca(
+                sesion,
+                usuario.id,
+                MarcaIn(
+                    tipo=TipoMarca.sancion,
+                    codigo=CodigoMarca.cancelacion_reiterada_servicio,
+                    descripcion=f"Incidente {indice + 1}",
+                ),
+            )
+        )
+    assert detalle.conteo_marcas == 3
+    assert detalle.bloqueado is True
+    perfil = asyncio.run(sesion.get(PerfilCliente, usuario.perfil_cliente_id))
+    assert perfil.bloqueado is True
+    assert perfil.conteo_marcas == 3
 
 
 def test_codigo_de_proveedor_en_cliente_422() -> None:
@@ -382,7 +432,8 @@ def test_desbloqueo_perfil_no_bloqueado_409() -> None:
     assert error.value.status_code == 409
     perfil = asyncio.run(sesion.get(PerfilCliente, usuario.perfil_cliente_id))
     assert perfil.bloqueado is False
-    assert perfil.conteo_marcas == 1
+    assert perfil.conteo_marcas == 0
+    assert perfil.advertencias_ciclo == 1
 
 
 def test_desbloqueo_cuenta_inexistente_404() -> None:

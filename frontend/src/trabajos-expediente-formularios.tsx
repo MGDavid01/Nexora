@@ -9,21 +9,31 @@ import {
   type PerfilAfectadoMarca,
   type TipoMarca,
 } from "./api";
+import { Desplegable } from "./components/Desplegable";
 import { texto } from "./validarAlta";
+
+const OPCIONES_PERFIL_MARCA = [
+  { valor: "cliente", etiqueta: "Cliente" },
+  { valor: "proveedor", etiqueta: "Proveedor" },
+] as const;
+
+const OPCIONES_TIPO_MARCA = [
+  { valor: "advertencia", etiqueta: "Advertencia" },
+  { valor: "sancion", etiqueta: "Sanción" },
+] as const;
 
 export function FormCerrarReclamacion({
   solicitudId,
   reclamacion,
-  marcasExistentes,
   onActualizado,
 }: {
   solicitudId: string;
   reclamacion: ExpedienteTrabajo["reclamaciones"][number];
-  marcasExistentes: ExpedienteTrabajo["marcas"];
   onActualizado: (e: ExpedienteTrabajo) => Promise<void>;
 }) {
   const [desenlace, setDesenlace] = useState<"sin_marca" | "con_marca">("sin_marca");
   const [perfil, setPerfil] = useState<PerfilAfectadoMarca>("cliente");
+  const [codigo, setCodigo] = useState("");
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -112,32 +122,32 @@ export function FormCerrarReclamacion({
         <>
           <label className="campo-crm">
             Perfil afectado
-            <select value={perfil} onChange={(e) => setPerfil(e.target.value as PerfilAfectadoMarca)}>
-              <option value="cliente">Cliente</option>
-              <option value="proveedor">Proveedor</option>
-            </select>
+            <Desplegable
+              value={perfil}
+              onChange={(valor) => {
+                setPerfil(valor as PerfilAfectadoMarca);
+                setCodigo("");
+              }}
+              opciones={OPCIONES_PERFIL_MARCA}
+            />
           </label>
           <label className="campo-crm">
             Tipo
-            <select name="tipo" defaultValue="advertencia">
-              <option value="advertencia">Advertencia</option>
-              <option value="sancion">Sanción</option>
-            </select>
+            <Desplegable name="tipo" defaultValue="advertencia" opciones={OPCIONES_TIPO_MARCA} />
           </label>
           <label className="campo-crm">
             Causa
-            <select name="codigo" required defaultValue="">
-              <option value="" disabled>
-                Elige del catálogo…
-              </option>
-              {codigos.map((codigo) => (
-                <option key={codigo} value={codigo}>
-                  {marcasExistentes.some((m) => m.codigo === codigo)
-                    ? `${ETIQUETAS_MARCA[codigo]} (ya en este caso)`
-                    : ETIQUETAS_MARCA[codigo]}
-                </option>
-              ))}
-            </select>
+            <Desplegable
+              name="codigo"
+              required
+              value={codigo}
+              placeholder="Elige del catálogo…"
+              onChange={setCodigo}
+              opciones={codigos.map((item) => ({
+                valor: item,
+                etiqueta: ETIQUETAS_MARCA[item],
+              }))}
+            />
           </label>
           <label className="campo-crm">
             Descripción
@@ -155,26 +165,26 @@ export function FormCerrarReclamacion({
   );
 }
 
+export type FeedbackMarcaCasoModal = { texto: string; tipo: "ok" | "error" };
+
 export function FormMarcaCaso({
   solicitudId,
-  marcasExistentes,
   onActualizado,
+  onFeedback,
 }: {
   solicitudId: string;
-  marcasExistentes: ExpedienteTrabajo["marcas"];
   onActualizado: (e: ExpedienteTrabajo) => Promise<void>;
+  onFeedback?: (feedback: FeedbackMarcaCasoModal | null) => void;
 }) {
   const [perfil, setPerfil] = useState<PerfilAfectadoMarca>("proveedor");
-  const [error, setError] = useState("");
-  const [aviso, setAviso] = useState("");
+  const [codigo, setCodigo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const codigos = codigosMarcaTrabajosPara(perfil);
 
   async function enviar(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
     const formulario = evento.currentTarget;
-    setError("");
-    setAviso("");
+    onFeedback?.(null);
     const form = new FormData(formulario);
     const datos = {
       tipo: texto(form.get("tipo")) as TipoMarca,
@@ -183,69 +193,70 @@ export function FormMarcaCaso({
       perfil_afectado: perfil,
     };
     if (!datos.codigo) {
-      setError("Elige una causa del catálogo");
+      onFeedback?.({ texto: "Elige una causa del catálogo", tipo: "error" });
       return;
     }
     if (!datos.descripcion) {
-      setError("La descripción es obligatoria");
+      onFeedback?.({ texto: "La descripción es obligatoria", tipo: "error" });
       return;
     }
     setEnviando(true);
     try {
       const siguiente = await registrarMarcaTrabajo(solicitudId, datos);
       formulario.reset();
-      setAviso("Marca del caso registrada.");
+      setCodigo("");
+      onFeedback?.({ texto: "Marca del caso registrada.", tipo: "ok" });
       await onActualizado(siguiente);
     } catch (causa) {
-      setError(causa instanceof Error ? causa.message : "No se pudo registrar la marca");
+      onFeedback?.({
+        texto: causa instanceof Error ? causa.message : "No se pudo registrar la marca",
+        tipo: "error",
+      });
     } finally {
       setEnviando(false);
     }
   }
 
   return (
-    <form className="form-expediente form-detalle-caso" onSubmit={(e) => void enviar(e)}>
-      <p className="crm-meta">
-        <strong>Registrar marca del caso</strong>
-      </p>
-      <label className="campo-crm">
-        Perfil afectado
-        <select value={perfil} onChange={(e) => setPerfil(e.target.value as PerfilAfectadoMarca)}>
-          <option value="cliente">Cliente</option>
-          <option value="proveedor">Proveedor</option>
-        </select>
-      </label>
-      <label className="campo-crm">
-        Tipo
-        <select name="tipo" defaultValue="advertencia">
-          <option value="advertencia">Advertencia</option>
-          <option value="sancion">Sanción</option>
-        </select>
-      </label>
-      <label className="campo-crm">
-        Causa
-        <select name="codigo" required defaultValue="">
-          <option value="" disabled>
-            Elige del catálogo…
-          </option>
-          {codigos.map((codigo) => (
-            <option key={codigo} value={codigo}>
-              {marcasExistentes.some((m) => m.codigo === codigo)
-                ? `${ETIQUETAS_MARCA[codigo]} (ya en este caso)`
-                : ETIQUETAS_MARCA[codigo]}
-            </option>
-          ))}
-        </select>
-      </label>
+    <form className="form-expediente form-detalle-caso form-marca-caso-modal" onSubmit={(e) => void enviar(e)}>
+      <div className="modal-marcas-caso-selectores">
+        <label className="campo-crm">
+          Perfil afectado
+          <Desplegable
+            value={perfil}
+            onChange={(valor) => {
+              setPerfil(valor as PerfilAfectadoMarca);
+              setCodigo("");
+            }}
+            opciones={OPCIONES_PERFIL_MARCA}
+          />
+        </label>
+        <label className="campo-crm">
+          Tipo
+          <Desplegable name="tipo" defaultValue="advertencia" opciones={OPCIONES_TIPO_MARCA} />
+        </label>
+        <label className="campo-crm modal-marcas-caso-causa">
+          Causa
+          <Desplegable
+            name="codigo"
+            required
+            value={codigo}
+            placeholder="Elige del catálogo…"
+            onChange={setCodigo}
+            opciones={codigos.map((item) => ({
+              valor: item,
+              etiqueta: ETIQUETAS_MARCA[item],
+            }))}
+          />
+        </label>
+      </div>
       <label className="campo-crm">
         Descripción
-        <textarea name="descripcion" required rows={2} autoComplete="off" />
+        <textarea name="descripcion" required rows={2} autoComplete="off" className="modal-marcas-caso-textarea" />
       </label>
       <button type="submit" className="btn-crm btn-crm-principal" disabled={enviando}>
         {enviando ? "Registrando…" : "Registrar marca del caso"}
       </button>
-      {error ? <p className="error-crm">{error}</p> : null}
-      {aviso ? <p className="aviso-crm">{aviso}</p> : null}
     </form>
   );
 }

@@ -23,6 +23,8 @@ from app.models.entities import (
     Ubicacion,
     Usuario,
 )
+from app.schemas.usuarios import MarcaIn
+from app.services.marcas import aplicar_efecto_marca_en_perfil
 from app.models.enums import (
     CategoriaReclamacion,
     CodigoMarca,
@@ -225,8 +227,7 @@ async def armar_caso(
             if marca_lado == "proveedor"
             else Sancion.perfil_cliente_id == perfil_id
         )
-        # Una marca es única por código y perfil (ADR-036). Al reejecutar el seed,
-        # se reutiliza la existente en vez de violar sancion_codigo_*_unico.
+        # Al reejecutar el seed se reutiliza la existente para no inflar el conteo.
         marca = (
             await session.exec(select(Sancion).where(Sancion.codigo == marca_codigo, filtro_perfil))
         ).first()
@@ -245,14 +246,26 @@ async def armar_caso(
                 from app.models.entities import PerfilProveedor
 
                 perfil = await session.get(PerfilProveedor, proveedor.perfil_proveedor_id)
+                afectado = proveedor
             else:
                 from app.models.entities import PerfilCliente
 
                 perfil = await session.get(PerfilCliente, cliente.perfil_cliente_id)
-            if perfil is not None:
-                perfil.conteo_marcas += 1
-                if perfil.conteo_marcas >= 3:
-                    perfil.bloqueado = True
+                afectado = cliente
+            if perfil is not None and afectado is not None:
+                await session.flush()
+                await aplicar_efecto_marca_en_perfil(
+                    session,
+                    afectado,
+                    perfil,
+                    MarcaIn(
+                        tipo=TipoMarca.advertencia,
+                        codigo=marca_codigo,
+                        descripcion=marca.descripcion,
+                    ),
+                    servicio_id=servicio.id,
+                    reclamacion_id=reclamacion_obj.id if marca_via_reclamacion and reclamacion_obj else None,
+                )
 
     await session.flush()
     return CasoArmado(

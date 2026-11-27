@@ -26,6 +26,7 @@ import {
   textoEstadoPerfil,
   type PerfilGrupo,
 } from "./usuarios-ficha";
+import { BarraScroll } from "../components/BarraScroll";
 import { hueDeId, iniciales } from "./usuarios-tabla";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -336,6 +337,7 @@ export function DetalleUsuarioAdmin() {
       ) : (
         <div className={cn("ficha-crm", tipoVista === "administrador" && "ficha-crm-sin-der")}>
           <aside className="ficha-crm-izq" aria-label="Datos de la ficha">
+            <BarraScroll>
             {tipoVista === "empresa" ? (
               <CabeceraIdentidad
                 titulo={perfilActivo.nombre}
@@ -467,6 +469,7 @@ export function DetalleUsuarioAdmin() {
                 </div>
               </SeccionColapsable>
             ) : null}
+            </BarraScroll>
           </aside>
 
           <section className="ficha-crm-centro" aria-label="Actividad de la ficha">
@@ -493,6 +496,7 @@ export function DetalleUsuarioAdmin() {
             </div>
 
             <div className="ficha-crm-centro-cuerpo">
+              <BarraScroll>
               {pestania === "acciones" ? (
                 <TablaAccionesAdmin eventos={auditoria?.eventos ?? []} cargando={auditoria === null} />
               ) : (
@@ -503,11 +507,13 @@ export function DetalleUsuarioAdmin() {
                   onAbrir={(id) => navigate(`/admin/trabajos/${id}`)}
                 />
               )}
+              </BarraScroll>
             </div>
           </section>
 
           {tipoVista !== "administrador" ? (
             <aside className="ficha-crm-der" aria-label="Gestión de marcas">
+              <BarraScroll>
               <PanelMarcas
                 detalle={detalle}
                 perfil={perfilActivo}
@@ -515,6 +521,7 @@ export function DetalleUsuarioAdmin() {
                 onAviso={setAviso}
                 onError={setError}
               />
+              </BarraScroll>
             </aside>
           ) : null}
         </div>

@@ -22,7 +22,7 @@ El DER (`bases/NEXORA_DR_ER-DER.jpg`) es la base. No está congelado: se agregan
 | Historial | Lista de servicios dados (cada uno con su informe). Para consulta y recontratación. |
 | Informe de servicio | Documento de campo de un servicio: qué se hizo. Obligatorio para cerrar. No es el reporte. |
 | Reporte | Mediciones relevantes de las acciones de un perfil cliente o proveedor. No es el historial ni el informe. |
-| Sanción | Aviso registrado contra un perfil cliente o proveedor. A la tercera marca distinta, bloquea a todos los usuarios de ese perfil. |
+| Sanción | Aviso registrado contra un perfil cliente o proveedor. A la tercera marca, bloquea a todos los usuarios de ese perfil. |
 | Reclamación | Trámite sobre un servicio. La abre el cliente o un administrativo del proveedor. El administrador la cierra con o sin marca. Al procesar baja de perfil, las `abierta` de ese perfil pasan a `cerrada` sin marca. |
 | Soporte técnico | Identificar, solucionar, mantener o reparar equipos, dispositivos o software. |
 
@@ -80,7 +80,7 @@ El DER (`bases/NEXORA_DR_ER-DER.jpg`) es la base. No está congelado: se agregan
 
 ### Sancion
 - Asociada a un perfil cliente o a un perfil proveedor.
-- Lleva conteo. A la tercera marca distinta bloquea a todos los usuarios de ese perfil (bloqueo, no baja).
+- Lleva conteo. A la tercera marca bloquea a todos los usuarios de ese perfil (bloqueo, no baja). El mismo código puede repetirse y cada registro suma (ADR-048).
 - Causa del catálogo fijo más descripción. El notificado ve «equipo Nexora», no el admin concreto (ADR-036).
 - Hay que agregarla al DER. La advertencia se notifica y suma al mismo conteo que la sanción (ADR-022).
 
@@ -130,6 +130,6 @@ La entidad `Tecnico` del dibujo original queda reemplazada por el usuario del pe
 - Denegar oculta la solicitud para ese proveedor y avisa al cliente. No cierra la solicitud.
 - El historial lista servicios dados. El informe de servicio documenta lo realizado en uno. El reporte mide acciones del perfil. No se sustituyen.
 - El técnico asignado a un servicio activo y los administrativos de ese perfil ven el historial y el detalle del cliente. Los demás técnicos de la misma empresa no. Sin servicio activo, ese acceso no existe.
-- La advertencia y la sanción notifican y no bloquean hasta la tercera marca distinta, que bloquea a todos los usuarios del perfil (bloqueo, no baja).
+- La advertencia y la sanción notifican y no bloquean hasta la tercera marca, que bloquea a todos los usuarios del perfil (bloqueo, no baja). El mismo código puede repetirse y cada registro suma (ADR-048).
 - Cancelar un servicio y abrir una reclamación son actos distintos. La reclamación va ligada a un servicio.
 - Los archivos viven en Cloudinary; la base guarda la referencia.

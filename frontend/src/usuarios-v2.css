@@ -231,6 +231,18 @@
   color: var(--muted);
   white-space: nowrap;
 }
+
+.vista-usuarios-v2 .pestanias-filtro .filtro {
+  flex: none;
+}
+
+.vista-usuarios-v2 .pestanias-filtro .desplegable {
+  width: auto;
+}
+
+.vista-usuarios-v2 .pestanias-filtro .desplegable-disparo {
+  width: auto;
+}
 .vista-usuarios-v2 .pestania {
   position: relative;
   display: inline-flex;

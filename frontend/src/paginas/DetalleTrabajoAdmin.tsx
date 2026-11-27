@@ -1,21 +1,38 @@
-import { forwardRef, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
+import { FlagIcon } from "lucide-react";
 import { LuTriangleAlert } from "react-icons/lu";
+import { cn } from "cn";
 import { useAdminTopbarContexto } from "../admin/AdminTopbar";
-import { obtenerTrabajoAdmin, type ExpedienteTrabajo } from "../api";
-import { esPendienteInforme, tituloEstado } from "../utilidades/formato";
-import { FormCerrarReclamacion, FormMarcaCaso } from "../trabajos-expediente-formularios";
-import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import "../tablero-admin.css";
+import {
+  obtenerTrabajoAdmin,
+  type CotizacionTrabajo,
+  type ExpedienteTrabajo,
+} from "../api";
+import { dineroMxn, esPendienteInforme, tituloEstado, tituloTipoInforme } from "../utilidades/formato";
+import {
+  FormCerrarReclamacion,
+  FormMarcaCaso,
+  type FeedbackMarcaCasoModal,
+} from "../trabajos-expediente-formularios";
+import { BarraScroll } from "../components/BarraScroll";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { hueDeId, iniciales } from "./usuarios-tabla";
 import "../detalle-trabajo-admin.css";
+import "../usuarios-v2.css";
 import "../usuarios-admin.css";
 import "../trabajos-admin.css";
 
-type Escena = "caso" | "atencion";
-type Nivel = "info" | "ok" | "medio" | "alto" | "critico";
+type PestaniaCaso = "cotizacion" | "servicio";
 
-const mxn = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
 const fechaCorta = new Intl.DateTimeFormat("es-MX", {
   day: "2-digit",
   month: "short",
@@ -53,10 +70,51 @@ function inferirEtapa(exp: ExpedienteTrabajo): string {
   return "Solicitud";
 }
 
+function pestaniaDeEtapa(exp: ExpedienteTrabajo): PestaniaCaso {
+  if (exp.servicio) return "servicio";
+  return "cotizacion";
+}
+
 function textoReclamacion(exp: ExpedienteTrabajo): string {
   if (exp.reclamaciones.some((r) => r.estado === "abierta")) return "Abierta";
   if (exp.reclamaciones.some((r) => r.estado === "cerrada")) return "Cerrada";
   return "—";
+}
+
+function lineasUbicacion(u: ExpedienteTrabajo["solicitud"]["ubicacion"]): string[] {
+  if (!u) return [];
+  const ciudadEstado = [u.ciudad, u.estado].filter(Boolean).join(", ");
+  const pie = ciudadEstado
+    ? u.codigo_postal
+      ? `${ciudadEstado} · ${u.codigo_postal}`
+      : ciudadEstado
+    : u.codigo_postal;
+  return [u.calle_numero, u.colonia, pie].filter(Boolean);
+}
+
+function cotizacionesOrdenadas(lista: CotizacionTrabajo[]): CotizacionTrabajo[] {
+  return [...lista].sort((a, b) => {
+    if (a.estado === "aceptada" && b.estado !== "aceptada") return -1;
+    if (b.estado === "aceptada" && a.estado !== "aceptada") return 1;
+    return (b.creado_en ?? "").localeCompare(a.creado_en ?? "");
+  });
+}
+
+function clasePastillaCotizacion(estado: string) {
+  if (estado === "aceptada") return "pastilla pastilla-positiva";
+  if (estado === "enviada") return "pastilla pastilla-acento";
+  if (estado === "rechazada") return "pastilla pastilla-bloqueada";
+  return "pastilla";
+}
+
+function textoAlcance(expediente: ExpedienteTrabajo): string {
+  const dirigidoId = expediente.solicitud.dirigida_a_perfil_proveedor_id;
+  if (!dirigidoId) return "Abierta al mercado";
+  const nombre =
+    expediente.participaciones.find((p) => p.perfil_proveedor_id === dirigidoId)?.proveedor ??
+    expediente.cotizaciones.find((c) => c.perfil_proveedor_id === dirigidoId)?.proveedor ??
+    null;
+  return nombre ? `Dirigida a ${nombre}` : "Dirigida a un proveedor concreto";
 }
 
 export function DetalleTrabajoAdmin() {
@@ -64,7 +122,6 @@ export function DetalleTrabajoAdmin() {
   const [expediente, setExpediente] = useState<ExpedienteTrabajo | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
-  const [escena, setEscena] = useState<Escena>("caso");
 
   useEffect(() => {
     if (!solicitudId) return;
@@ -89,35 +146,21 @@ export function DetalleTrabajoAdmin() {
     };
   }, [solicitudId]);
 
-  const statsCotizaciones = useMemo(() => {
-    if (!expediente) return { total: 0, aceptadas: 0, rechazadas: 0, costoAceptada: "—" };
-    const total = expediente.cotizaciones.length;
-    const aceptadas = expediente.cotizaciones.filter((c) => c.estado === "aceptada").length;
-    const rechazadas = expediente.cotizaciones.filter((c) => c.estado === "rechazada").length;
-    const aceptada = expediente.cotizaciones.find((c) => c.estado === "aceptada");
-    const costoAceptada = aceptada ? mxn.format(Number(aceptada.costo_mxn)) : "—";
-    return { total, aceptadas, rechazadas, costoAceptada };
-  }, [expediente]);
-
   const titulo = expediente?.solicitud.titulo ?? (cargando ? "Cargando…" : "Caso");
-  const etapa = expediente ? inferirEtapa(expediente) : null;
   const volver = useMemo(
     () => (
-      <>
-        <Link to="/admin/trabajos" className="hub-volver">
-          ← Trabajos
-        </Link>
-        {etapa ? <Badge variant="secondary">{etapa}</Badge> : null}
-      </>
+      <Link to="/admin/trabajos" className="hub-volver">
+        ← Trabajos
+      </Link>
     ),
-    [etapa],
+    [],
   );
-  useAdminTopbarContexto({ volver, titulo });
+  useAdminTopbarContexto({ volver });
 
   if (!solicitudId) {
     return (
-      <section className="hub-page vista-inicio vista-detalle-caso vista-padron-crm">
-        <p className="error">Identificador de caso no válido.</p>
+      <section className="hub-page vista-usuarios-v2 vista-usuario-detalle vista-detalle-caso">
+        <p className="error-crm">Identificador de caso no válido.</p>
       </section>
     );
   }
@@ -126,15 +169,15 @@ export function DetalleTrabajoAdmin() {
   const servicio = expediente?.servicio ?? null;
 
   return (
-    <section className="hub-page vista-inicio vista-detalle-caso vista-padron-crm" aria-label={titulo}>
-      {error ? <p className="error">{error}</p> : null}
+    <section className="hub-page vista-usuarios-v2 vista-usuario-detalle vista-detalle-caso" aria-label={titulo}>
+      {error ? <p className="error-crm">{error}</p> : null}
 
       {reclamacionAbierta ? (
         <div className="aviso-detalle" role="status">
           <LuTriangleAlert aria-hidden />
           <div>
             <strong>Reclamación abierta</strong>
-            <span>Revisa la pestaña Atención para resolverla.</span>
+            <span>Revisa la pestaña Servicio para resolverla.</span>
           </div>
         </div>
       ) : null}
@@ -149,337 +192,568 @@ export function DetalleTrabajoAdmin() {
         </div>
       ) : null}
 
-      {cargando || !expediente ? (
-        <p className="hub-vacio">{cargando ? "Cargando expediente…" : "Sin datos del caso."}</p>
+      {cargando && !expediente ? (
+        <p className="vacio">Cargando expediente…</p>
+      ) : !expediente ? (
+        <p className="vacio">Sin datos del caso.</p>
       ) : (
-        <Tabs
-          value={escena}
-          onValueChange={(valor) => setEscena(valor as Escena)}
-          className="hub-tabs-caso"
-        >
-          <TabsList variant="line">
-            <TabsTrigger value="caso">Caso</TabsTrigger>
-            <TabsTrigger value="atencion">Atención</TabsTrigger>
-          </TabsList>
-          <TabsContent value="caso">
-            <EscenaCaso
-              activa
-              expediente={expediente}
-              stats={statsCotizaciones}
-              onIrAtencion={() => setEscena("atencion")}
+        <FichaCaso
+          key={expediente.solicitud.id}
+          expediente={expediente}
+          reclamacionAbierta={reclamacionAbierta}
+          onActualizado={setExpediente}
+        />
+      )}
+    </section>
+  );
+}
+
+function FichaCaso({
+  expediente,
+  reclamacionAbierta,
+  onActualizado,
+}: {
+  expediente: ExpedienteTrabajo;
+  reclamacionAbierta: ExpedienteTrabajo["reclamaciones"][number] | null;
+  onActualizado: (siguiente: ExpedienteTrabajo) => void;
+}) {
+  const [pestania, setPestania] = useState<PestaniaCaso>(() => pestaniaDeEtapa(expediente));
+  const { solicitud } = expediente;
+  const nCotizaciones = expediente.cotizaciones.length;
+  const etapa = inferirEtapa(expediente);
+  const reclTexto = textoReclamacion(expediente);
+  const ubicacion = lineasUbicacion(solicitud.ubicacion);
+  const [marcaAbierta, setMarcaAbierta] = useState(false);
+
+  return (
+    <div className="ficha-crm ficha-crm-sin-der">
+      <aside className="ficha-crm-izq" aria-label="Datos del caso">
+        <BarraScroll>
+        <header className="ficha-crm-identidad">
+          <div className="ficha-crm-identidad-fila">
+            <AvatarCaso
+              nombre={solicitud.cliente}
+              semilla={solicitud.perfil_cliente_id}
+              className="ficha-crm-avatar"
             />
-          </TabsContent>
-          <TabsContent value="atencion">
-            <EscenaAtencion
-              activa
+            <p className="ficha-crm-identidad-nombre">{solicitud.cliente}</p>
+          </div>
+          <h2>{solicitud.titulo}</h2>
+          <p className="ficha-crm-identidad-sub">
+            {solicitud.categoria} · {etapa}
+          </p>
+        </header>
+
+        <SeccionColapsable titulo="Sobre este caso" abierta>
+          <p className="ficha-caso-descripcion">{solicitud.descripcion}</p>
+        </SeccionColapsable>
+
+        <SeccionColapsable titulo="Ubicación" abierta>
+          {ubicacion.length > 0 ? (
+            <p className="ficha-caso-direccion">
+              {ubicacion.map((linea) => (
+                <span key={linea}>{linea}</span>
+              ))}
+            </p>
+          ) : (
+            <p className="ficha-crm-seccion-nota">Sin ubicación registrada.</p>
+          )}
+        </SeccionColapsable>
+
+        <SeccionColapsable titulo="Datos" abierta>
+          <dl className="props-crm">
+            <dt>Estado</dt>
+            <dd>{etiquetaEstado(solicitud.estado)}</dd>
+            <dt>Publicada</dt>
+            <dd>{formatearFechaHora(solicitud.creado_en)}</dd>
+            <dt>Reclamación</dt>
+            <dd>
+              {reclTexto === "—" ? (
+                reclTexto
+              ) : (
+                <span className={cn("pastilla", reclTexto === "Abierta" && "pastilla-bloqueada")}>{reclTexto}</span>
+              )}
+            </dd>
+            <dt>Alcance</dt>
+            <dd>{textoAlcance(expediente)}</dd>
+            {solicitud.datos_cerrados ? (
+              <>
+                <dt>Edición</dt>
+                <dd>Cerrada</dd>
+              </>
+            ) : null}
+          </dl>
+        </SeccionColapsable>
+        </BarraScroll>
+      </aside>
+
+      <section className="ficha-crm-centro" aria-label="Actividad del caso">
+        <div className="ficha-crm-pestanias" role="tablist" aria-label="Partes del caso">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={pestania === "cotizacion"}
+            className={cn("ficha-crm-pestania", pestania === "cotizacion" && "es-activa")}
+            onClick={() => setPestania("cotizacion")}
+          >
+            Cotización
+            {nCotizaciones > 0 ? <span className="ficha-crm-pestania-n">{nCotizaciones}</span> : null}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={pestania === "servicio"}
+            className={cn("ficha-crm-pestania", pestania === "servicio" && "es-activa")}
+            onClick={() => setPestania("servicio")}
+          >
+            Servicio
+          </button>
+        </div>
+
+        <div className="ficha-crm-centro-cuerpo" role="tabpanel">
+          <BarraScroll>
+          {pestania === "cotizacion" ? <PestaniaCotizacion expediente={expediente} /> : null}
+          {pestania === "servicio" ? (
+            <PestaniaServicio
               expediente={expediente}
               reclamacionAbierta={reclamacionAbierta}
-              servicio={servicio}
-              onIrCaso={() => setEscena("caso")}
-              onActualizado={(siguiente) => setExpediente(siguiente)}
+              onActualizado={onActualizado}
+              onAbrirMarcas={() => setMarcaAbierta(true)}
             />
-          </TabsContent>
-        </Tabs>
-      )}
-    </section>
+          ) : null}
+          </BarraScroll>
+        </div>
+      </section>
+      <ModalMarcasCaso
+        expediente={expediente}
+        abierto={marcaAbierta}
+        onCerrar={() => setMarcaAbierta(false)}
+        onActualizado={onActualizado}
+      />
+    </div>
   );
 }
 
-const EscenaCaso = forwardRef<
-  HTMLElement,
-  {
-    activa: boolean;
-    expediente: ExpedienteTrabajo;
-    stats: { total: number; aceptadas: number; rechazadas: number; costoAceptada: string };
-    onIrAtencion: () => void;
+function ModalMarcasCaso({
+  expediente,
+  abierto,
+  onCerrar,
+  onActualizado,
+}: {
+  expediente: ExpedienteTrabajo;
+  abierto: boolean;
+  onCerrar: () => void;
+  onActualizado: (siguiente: ExpedienteTrabajo) => void;
+}) {
+  const [marcaExpandida, setMarcaExpandida] = useState<string | null>(null);
+  const [feedbackPie, setFeedbackPie] = useState<FeedbackMarcaCasoModal | null>(null);
+
+  useEffect(() => {
+    if (!abierto) {
+      setMarcaExpandida(null);
+      setFeedbackPie(null);
+    }
+  }, [abierto]);
+
+  function alternarMarca(id: string) {
+    setMarcaExpandida((actual) => (actual === id ? null : id));
   }
->(function EscenaCaso({ activa, expediente, stats, onIrAtencion }, ref) {
-  const { solicitud, participaciones } = expediente;
-  const reclTexto = textoReclamacion(expediente);
-  const ubicacion = solicitud.ubicacion;
 
   return (
-    <section
-      className={activa ? "escena escena-caso activa" : "escena escena-caso"}
-      ref={ref}
-      aria-label="Caso"
+    <Dialog
+      open={abierto}
+      onOpenChange={(siguiente) => {
+        if (!siguiente) onCerrar();
+      }}
     >
-      <button type="button" className="pista-scroll" aria-label="Ir a Atención" onClick={onIrAtencion}>
-        <Chevron abajo />
-        Atención
-      </button>
-
-      <div className="fila-arriba">
-        <section className="card celda-kpis" aria-labelledby="titulo-resumen-caso">
-          <div className="card-cab">
-            <h2 id="titulo-resumen-caso">Resumen del caso</h2>
-          </div>
-          <div className="kpis">
-            <Kpi etiqueta="Etapa" valor={inferirEtapa(expediente)} />
-            <Kpi etiqueta="Estado solicitud" valor={etiquetaEstado(solicitud.estado)} />
-            <Kpi etiqueta="Cotizaciones" valor={stats.total} />
-            <Kpi etiqueta="Reclamación" valor={reclTexto} />
-          </div>
-        </section>
-
-        <section className="card" aria-labelledby="titulo-problema">
-          <div className="card-cab">
-            <h2 id="titulo-problema">Problema</h2>
-          </div>
-          <p className="problema-texto">{solicitud.descripcion}</p>
-          <p className="problema-meta">
-            <strong>{solicitud.categoria}</strong>
-            {ubicacion
-              ? ` · ${ubicacion.calle_numero}, ${ubicacion.colonia}, ${ubicacion.ciudad}`
-              : ""}
-          </p>
-        </section>
-      </div>
-
-      <div className="fila-abajo">
-        <section className="card" aria-labelledby="titulo-participaciones">
-          <div className="card-cab">
-            <h2 id="titulo-participaciones">Participaciones</h2>
-          </div>
-          {participaciones.length === 0 ? (
-            <p className="vacio">Sin participaciones aún.</p>
-          ) : (
-            <div className="riesgos-grid" data-cols="2">
-              <Tile nivel="info" etiqueta="Proveedores" valor={participaciones.length} />
-              <Tile
-                nivel="ok"
-                etiqueta="Aceptaron"
-                valor={participaciones.filter((p) => p.estado === "aceptada").length}
-              />
-            </div>
-          )}
-        </section>
-
-        <section className="card" aria-labelledby="titulo-cotiz-resumen">
-          <div className="card-cab">
-            <h2 id="titulo-cotiz-resumen">Cotizaciones</h2>
-          </div>
-          <div className="riesgos-grid" data-cols="4">
-            <Tile nivel="info" etiqueta="Total" valor={stats.total} />
-            <Tile nivel="ok" etiqueta="Aceptada" valor={stats.aceptadas} />
-            <Tile nivel={stats.rechazadas > 0 ? "alto" : "info"} etiqueta="Rechazadas" valor={stats.rechazadas} />
-            <Tile nivel="info" etiqueta="Costo aceptada" valor={stats.costoAceptada} />
-          </div>
-        </section>
-      </div>
-    </section>
+      <DialogContent className="modal-cotizacion modal-marcas-caso gap-0 overflow-hidden p-0 sm:max-w-lg">
+        <DialogHeader className="modal-cotizacion-cab">
+          <DialogTitle>Marcas del caso</DialogTitle>
+          <DialogDescription>Advertencias y sanciones ligadas a este trabajo.</DialogDescription>
+        </DialogHeader>
+        <div className="modal-marcas-caso-cuerpo">
+          <FormMarcaCaso
+            solicitudId={expediente.solicitud.id}
+            onFeedback={setFeedbackPie}
+            onActualizado={async (siguiente) => onActualizado(siguiente)}
+          />
+          <BarraScroll className="modal-marcas-caso-tabla-wrap ficha-crm-tabla-wrap">
+            <table className="ficha-crm-tabla ficha-crm-tabla-estatica modal-marcas-caso-tabla">
+              <thead>
+                <tr>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Perfil</th>
+                  <th scope="col">Registro</th>
+                </tr>
+              </thead>
+              <tbody>
+                {expediente.marcas.length === 0 ? (
+                  <tr className="fila-vacia">
+                    <td colSpan={3}>
+                      <p className="vacio modal-marcas-caso-vacio">Sin marcas sobre este caso.</p>
+                    </td>
+                  </tr>
+                ) : (
+                  expediente.marcas.map((m) => {
+                    const abierta = marcaExpandida === m.id;
+                    return (
+                      <Fragment key={m.id}>
+                        <tr
+                          className={cn("modal-marcas-caso-fila", abierta && "modal-marcas-caso-fila--abierta")}
+                          tabIndex={0}
+                          aria-expanded={abierta}
+                          aria-label={`${m.tipo === "advertencia" ? "Advertencia" : "Sanción"} — ${m.etiqueta}`}
+                          onClick={() => alternarMarca(m.id)}
+                          onKeyDown={(evento) => {
+                            if (evento.key === "Enter" || evento.key === " ") {
+                              evento.preventDefault();
+                              alternarMarca(m.id);
+                            }
+                          }}
+                        >
+                          <td>
+                            <span
+                              className={cn(
+                                "pastilla",
+                                m.tipo === "advertencia" ? "pastilla-acento" : "pastilla-bloqueada",
+                              )}
+                            >
+                              {m.tipo === "advertencia" ? "Advertencia" : "Sanción"}
+                            </span>
+                          </td>
+                          <td className="modal-marcas-caso-perfil">
+                            {m.perfil_afectado === "cliente" ? "Cliente" : "Proveedor"}
+                          </td>
+                          <td className="modal-marcas-caso-fecha celda-fecha">{formatearFechaHora(m.creada_en)}</td>
+                        </tr>
+                        {abierta ? (
+                          <tr className="modal-marcas-caso-detalle">
+                            <td colSpan={3}>
+                              <div className="modal-marcas-caso-detalle-cuerpo">
+                                <span className="modal-marcas-caso-etiqueta">{m.etiqueta}</span>
+                                {m.descripcion ? (
+                                  <p className="modal-marcas-caso-descripcion">{m.descripcion}</p>
+                                ) : null}
+                              </div>
+                            </td>
+                          </tr>
+                        ) : null}
+                      </Fragment>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </BarraScroll>
+        </div>
+        <DialogFooter className="modal-cotizacion-pie modal-marcas-caso-pie mx-0 mb-0">
+          {feedbackPie ? (
+            <p
+              className={cn(
+                "modal-marcas-caso-feedback-pie",
+                feedbackPie.tipo === "ok" ? "modal-marcas-caso-feedback-pie--ok" : "modal-marcas-caso-feedback-pie--error",
+              )}
+              role={feedbackPie.tipo === "ok" ? "status" : "alert"}
+            >
+              {feedbackPie.texto}
+            </p>
+          ) : null}
+          <Button type="button" variant="outline" onClick={onCerrar}>
+            Cerrar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
-});
+}
 
-const EscenaAtencion = forwardRef<
-  HTMLElement,
-  {
-    activa: boolean;
-    expediente: ExpedienteTrabajo;
-    reclamacionAbierta: ExpedienteTrabajo["reclamaciones"][number] | null;
-    servicio: ExpedienteTrabajo["servicio"];
-    onIrCaso: () => void;
-    onActualizado: (e: ExpedienteTrabajo) => void;
-  }
->(function EscenaAtencion(
-  { activa, expediente, reclamacionAbierta, servicio, onIrCaso, onActualizado },
-  ref,
-) {
+function PestaniaCotizacion({ expediente }: { expediente: ExpedienteTrabajo }) {
+  const lista = cotizacionesOrdenadas(expediente.cotizaciones);
+  const [abierta, setAbierta] = useState<CotizacionTrabajo | null>(null);
+
+  return (
+    <>
+      <div className="ficha-crm-tabla-wrap">
+        <table className="ficha-crm-tabla ficha-cotizacion-tabla">
+          <thead>
+            <tr>
+              <th scope="col">Proveedor</th>
+              <th scope="col">Costo</th>
+              <th scope="col">Enviada</th>
+            </tr>
+          </thead>
+          <tbody>
+            {lista.length === 0 ? (
+              <tr className="fila-vacia">
+                <td colSpan={3}>
+                  <p className="vacio">Aún no hay cotizaciones en este caso.</p>
+                </td>
+              </tr>
+            ) : (
+              lista.map((cotizacion) => (
+                <tr
+                  key={cotizacion.id}
+                  tabIndex={0}
+                  aria-label={`Ver cotización de ${cotizacion.proveedor}`}
+                  onClick={() => setAbierta(cotizacion)}
+                  onKeyDown={(evento) => {
+                    if (evento.key === "Enter" || evento.key === " ") {
+                      evento.preventDefault();
+                      setAbierta(cotizacion);
+                    }
+                  }}
+                >
+                  <td>
+                    <span className="ficha-crm-caso">{cotizacion.proveedor}</span>
+                  </td>
+                  <td className="celda-costo">{dineroMxn(cotizacion.costo_mxn)}</td>
+                  <td className="celda-fecha">{formatearFecha(cotizacion.creado_en)}</td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+      <ModalCotizacion cotizacion={abierta} onCerrar={() => setAbierta(null)} />
+    </>
+  );
+}
+
+function ModalCotizacion({
+  cotizacion,
+  onCerrar,
+}: {
+  cotizacion: CotizacionTrabajo | null;
+  onCerrar: () => void;
+}) {
+  return (
+    <Dialog
+      open={cotizacion !== null}
+      onOpenChange={(siguiente) => {
+        if (!siguiente) onCerrar();
+      }}
+    >
+      <DialogContent className="modal-cotizacion gap-0 overflow-hidden p-0 sm:max-w-lg">
+        <DialogHeader className="modal-cotizacion-cab">
+          <div className="modal-cotizacion-identidad">
+            {cotizacion ? (
+              <AvatarCaso nombre={cotizacion.proveedor} semilla={cotizacion.perfil_proveedor_id} />
+            ) : null}
+            <div className="modal-cotizacion-identidad-texto">
+              <DialogTitle>{cotizacion?.proveedor ?? "Cotización"}</DialogTitle>
+              <DialogDescription>Detalle de la cotización</DialogDescription>
+            </div>
+            {cotizacion ? (
+              <span className={clasePastillaCotizacion(cotizacion.estado)}>
+                {etiquetaEstado(cotizacion.estado)}
+              </span>
+            ) : null}
+          </div>
+        </DialogHeader>
+        {cotizacion ? (
+          <>
+            <div className="modal-cotizacion-cuerpo">
+              <div className="modal-cotizacion-hechos">
+                <div>
+                  <span>Costo</span>
+                  <strong>{dineroMxn(cotizacion.costo_mxn)}</strong>
+                </div>
+                <div>
+                  <span>Enviada</span>
+                  <strong>{formatearFechaHora(cotizacion.creado_en)}</strong>
+                </div>
+              </div>
+              <section className="modal-cotizacion-bloque">
+                <h3>Propuesta</h3>
+                <p>{cotizacion.descripcion || "—"}</p>
+              </section>
+              <section className="modal-cotizacion-bloque">
+                <h3>Condiciones</h3>
+                <p>{cotizacion.condiciones || "—"}</p>
+              </section>
+            </div>
+            <DialogFooter className="modal-cotizacion-pie mx-0 mb-0">
+              <Button type="button" variant="outline" onClick={onCerrar}>
+                Cerrar
+              </Button>
+            </DialogFooter>
+          </>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function PestaniaServicio({
+  expediente,
+  reclamacionAbierta,
+  onActualizado,
+  onAbrirMarcas,
+}: {
+  expediente: ExpedienteTrabajo;
+  reclamacionAbierta: ExpedienteTrabajo["reclamaciones"][number] | null;
+  onActualizado: (siguiente: ExpedienteTrabajo) => void;
+  onAbrirMarcas: () => void;
+}) {
+  const servicio = expediente.servicio;
+  const cotizacionAceptada = expediente.cotizaciones.find((c) => c.estado === "aceptada") ?? null;
   const calCliente = servicio?.calificaciones.find((c) => c.lado === "cliente");
   const calProveedor = servicio?.calificaciones.find((c) => c.lado === "proveedor");
+  const nMarcas = expediente.marcas.length;
+
+  if (!servicio) {
+    return (
+      <div className="ficha-crm-tabla-wrap">
+        <table className="ficha-crm-tabla ficha-crm-tabla-estatica">
+          <thead>
+            <tr>
+              <th scope="col">Servicio</th>
+              <th scope="col">Estado</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="fila-vacia">
+              <td colSpan={2}>
+                <p className="vacio">Aún no hay servicio. Nace cuando el cliente acepta una cotización.</p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    );
+  }
 
   return (
-    <section
-      className={activa ? "escena escena-atencion activa" : "escena escena-atencion"}
-      ref={ref}
-      aria-label="Atención"
-    >
-      <button type="button" className="pista-scroll" aria-label="Ir a Caso" onClick={onIrCaso}>
-        <Chevron />
-        Caso
+    <div className="ficha-crm-tabla-wrap ficha-caso-doc ficha-caso-servicio">
+      <div className="ficha-caso-proveedor">
+        <AvatarCaso nombre={servicio.proveedor} semilla={servicio.perfil_proveedor_id} />
+        <div className="ficha-caso-proveedor-cuerpo">
+          <strong>{servicio.proveedor}</strong>
+          <span className="ficha-crm-caso-meta">
+            {etiquetaEstado(servicio.estado)}
+            {servicio.tecnico ? ` · Técnico: ${servicio.tecnico}` : " · Sin técnico asignado"}
+          </span>
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="ficha-caso-btn-marcas"
+          aria-label={nMarcas > 0 ? `Marcas del caso (${nMarcas})` : "Marcas del caso"}
+          onClick={onAbrirMarcas}
+        >
+          <FlagIcon />
+          Sanción
+        </Button>
+      </div>
+      <dl className="props-crm">
+        <dt>Estado</dt>
+        <dd>{etiquetaEstado(servicio.estado)}</dd>
+        <dt>Inicio</dt>
+        <dd>{formatearFechaHora(servicio.creado_en)}</dd>
+        <dt>Costo</dt>
+        <dd>{cotizacionAceptada ? dineroMxn(cotizacionAceptada.costo_mxn) : "—"}</dd>
+      </dl>
+
+      <SeccionColapsable titulo="Informe" abierta>
+        {servicio.informe ? (
+          <>
+            <p className="ficha-crm-caso-meta">
+              {tituloTipoInforme(servicio.informe.tipo)}
+              {servicio.informe.detalle_pieza ? ` · Pieza: ${servicio.informe.detalle_pieza}` : ""}
+              {servicio.informe.fecha ? ` · ${formatearFecha(servicio.informe.fecha)}` : ""}
+            </p>
+            <p className="ficha-caso-descripcion">{servicio.informe.descripcion}</p>
+          </>
+        ) : (
+          <p className="ficha-crm-seccion-nota">Sin informe registrado.</p>
+        )}
+      </SeccionColapsable>
+
+      <SeccionColapsable titulo="Calificaciones" abierta>
+        {servicio.calificaciones.length === 0 ? (
+          <p className="ficha-crm-seccion-nota">Pendientes o no aplican hasta cerrar el servicio.</p>
+        ) : (
+          <>
+            <dl className="props-crm">
+              <dt>Cliente</dt>
+              <dd>
+                {calCliente ? `${calCliente.valor}${calCliente.es_automatica ? " · automática" : ""}` : "—"}
+              </dd>
+              <dt>Proveedor</dt>
+              <dd>
+                {calProveedor ? `${calProveedor.valor}${calProveedor.es_automatica ? " · automática" : ""}` : "—"}
+              </dd>
+            </dl>
+            {calCliente?.es_automatica || calProveedor?.es_automatica ? (
+              <p className="ficha-crm-seccion-nota">4.5 si no calificó (automática).</p>
+            ) : null}
+          </>
+        )}
+      </SeccionColapsable>
+
+      <SeccionColapsable titulo="Reclamación" abierta>
+        {expediente.reclamaciones.length === 0 ? (
+          <p className="ficha-crm-seccion-nota">Sin reclamación. Cancelar el servicio no es reclamar.</p>
+        ) : (
+          <ul className="ficha-caso-lista">
+            {expediente.reclamaciones.map((r) => (
+              <li key={r.id}>
+                <strong>{r.estado === "abierta" ? "Abierta" : "Cerrada"}</strong> · {r.categoria_etiqueta}: {r.motivo}
+                <span className="ficha-crm-caso-meta">
+                  {r.reclamante ? `${r.reclamante} · ` : ""}
+                  {formatearFechaHora(r.creada_en)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {reclamacionAbierta ? (
+          <FormCerrarReclamacion
+            solicitudId={expediente.solicitud.id}
+            reclamacion={reclamacionAbierta}
+            onActualizado={async (siguiente) => onActualizado(siguiente)}
+          />
+        ) : null}
+      </SeccionColapsable>
+
+    </div>
+  );
+}
+
+function SeccionColapsable({
+  titulo,
+  abierta = true,
+  children,
+}: {
+  titulo: string;
+  abierta?: boolean;
+  children: ReactNode;
+}) {
+  const [abierto, setAbierto] = useState(abierta);
+  return (
+    <section className="ficha-crm-seccion">
+      <button type="button" className="ficha-crm-seccion-cab" aria-expanded={abierto} onClick={() => setAbierto((v) => !v)}>
+        <span aria-hidden>{abierto ? "▾" : "▸"}</span>
+        <span>{titulo}</span>
       </button>
-
-      {!servicio ? (
-        <section className="card card-vacio-servicio" aria-labelledby="titulo-sin-servicio">
-          <h2 id="titulo-sin-servicio">Servicio</h2>
-          <p>Aún no hay servicio (sin cotización aceptada).</p>
-        </section>
-      ) : (
-        <>
-          <div className="fila-arriba">
-            <section className="card" aria-labelledby="titulo-servicio-det">
-              <div className="card-cab">
-                <h2 id="titulo-servicio-det">Servicio</h2>
-              </div>
-              <p className="problema-texto">
-                <strong>{etiquetaEstado(servicio.estado)}</strong>
-                {servicio.proveedor ? ` · ${servicio.proveedor}` : ""}
-                {servicio.tecnico ? ` · Técnico: ${servicio.tecnico}` : ""}
-              </p>
-              {servicio.informe ? (
-                <p className="problema-meta">
-                  Informe ({etiquetaEstado(servicio.informe.tipo)}): {servicio.informe.descripcion}
-                  {servicio.informe.detalle_pieza ? ` · ${servicio.informe.detalle_pieza}` : ""}
-                </p>
-              ) : (
-                <p className="problema-meta">Sin informe registrado.</p>
-              )}
-            </section>
-
-            <section className="card" aria-labelledby="titulo-calificaciones-det">
-              <div className="card-cab">
-                <h2 id="titulo-calificaciones-det">Calificaciones</h2>
-              </div>
-              {servicio.calificaciones.length === 0 ? (
-                <p className="vacio">Pendientes o no aplican hasta cerrar el servicio.</p>
-              ) : (
-                <>
-                  <div className="riesgos-grid" data-cols="2">
-                    <Tile
-                      nivel="ok"
-                      etiqueta="Cliente"
-                      valor={
-                        calCliente
-                          ? `${calCliente.valor}${calCliente.es_automatica ? " · auto" : ""}`
-                          : "—"
-                      }
-                    />
-                    <Tile
-                      nivel="info"
-                      etiqueta="Proveedor"
-                      valor={
-                        calProveedor
-                          ? `${calProveedor.valor}${calProveedor.es_automatica ? " · auto" : ""}`
-                          : "—"
-                      }
-                    />
-                  </div>
-                  {(calCliente?.es_automatica || calProveedor?.es_automatica) && (
-                    <p className="problema-meta">4.5 si no calificó (automática).</p>
-                  )}
-                </>
-              )}
-            </section>
-          </div>
-
-          <div className="fila-abajo fila-atencion-extra">
-            <section className="card" aria-labelledby="titulo-reclamacion-det">
-              <div className="card-cab">
-                <h2 id="titulo-reclamacion-det">Reclamación</h2>
-              </div>
-              {expediente.reclamaciones.length === 0 ? (
-                <p className="problema-meta">Sin reclamación. Cancelar el servicio no es reclamar.</p>
-              ) : (
-                <ul className="lista-detalle">
-                  {expediente.reclamaciones.map((r) => (
-                    <li key={r.id}>
-                      <strong>{r.estado === "abierta" ? "Abierta" : "Cerrada"}</strong> · {r.categoria_etiqueta}:{" "}
-                      {r.motivo}
-                      <span className="block-meta">
-                        {r.reclamante ? `${r.reclamante} · ` : ""}
-                        {formatearFechaHora(r.creada_en)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              {reclamacionAbierta ? (
-                <FormCerrarReclamacion
-                  solicitudId={expediente.solicitud.id}
-                  reclamacion={reclamacionAbierta}
-                  marcasExistentes={expediente.marcas}
-                  onActualizado={async (siguiente) => onActualizado(siguiente)}
-                />
-              ) : null}
-            </section>
-
-            <section className="card" aria-labelledby="titulo-marcas-det">
-              <div className="card-cab">
-                <h2 id="titulo-marcas-det">Marcas del caso</h2>
-              </div>
-              {expediente.marcas.length === 0 ? (
-                <p className="problema-meta">Sin marcas sobre este caso.</p>
-              ) : (
-                <ul className="lista-detalle">
-                  {expediente.marcas.map((m) => (
-                    <li key={m.id}>
-                      <strong>{m.tipo === "advertencia" ? "Advertencia" : "Sanción"}</strong> ({m.perfil_afectado}):{" "}
-                      {m.etiqueta}
-                      <span className="block-meta">{formatearFechaHora(m.creada_en)}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <FormMarcaCaso
-                solicitudId={expediente.solicitud.id}
-                marcasExistentes={expediente.marcas}
-                onActualizado={async (siguiente) => onActualizado(siguiente)}
-              />
-            </section>
-          </div>
-
-          {expediente.historial_perfiles ? (
-            <section className="card fila-atencion-extra" aria-labelledby="titulo-historial-det">
-              <div className="card-cab">
-                <h2 id="titulo-historial-det">Historial acotado (RN-015)</h2>
-              </div>
-              <p className="problema-meta">
-                Visible solo por reclamación o marca en este caso; no es un padrón libre.
-              </p>
-              {expediente.historial_perfiles.cliente.length > 0 ? (
-                <>
-                  <h3 className="problema-meta">Cliente</h3>
-                  <ul className="lista-detalle">
-                    {expediente.historial_perfiles.cliente.map((h) => (
-                      <li key={h.servicio_id}>
-                        {h.titulo} — {etiquetaEstado(h.estado)} · {formatearFecha(h.creado_en)}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : null}
-              {expediente.historial_perfiles.proveedor.length > 0 ? (
-                <>
-                  <h3 className="problema-meta">Proveedor</h3>
-                  <ul className="lista-detalle">
-                    {expediente.historial_perfiles.proveedor.map((h) => (
-                      <li key={h.servicio_id}>
-                        {h.titulo} — {etiquetaEstado(h.estado)} · {formatearFecha(h.creado_en)}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              ) : null}
-            </section>
-          ) : null}
-        </>
-      )}
+      {abierto ? <div className="ficha-crm-seccion-cuerpo">{children}</div> : null}
     </section>
   );
-});
-
-function Kpi({ etiqueta, valor }: { etiqueta: string; valor: string | number }) {
-  return (
-    <article className="kpi">
-      <span className="kpi-etiqueta">{etiqueta}</span>
-      <strong>{valor}</strong>
-    </article>
-  );
 }
 
-function Tile({ nivel, etiqueta, valor }: { nivel: Nivel; etiqueta: string; valor: string | number }) {
+function AvatarCaso({
+  nombre,
+  semilla,
+  className,
+}: {
+  nombre: string;
+  semilla: string;
+  className?: string;
+}) {
   return (
-    <article className="riesgo-tile" data-nivel={nivel}>
-      <span>{etiqueta}</span>
-      <strong>{valor}</strong>
-    </article>
-  );
-}
-
-function Chevron({ abajo = false }: { abajo?: boolean }) {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d={abajo ? "m6 9 6 6 6-6" : "m18 15-6-6-6 6"} />
-    </svg>
+    <span className={cn("avatar", className)} style={{ "--h": hueDeId(semilla) } as CSSProperties} aria-hidden>
+      {iniciales(nombre) || "?"}
+    </span>
   );
 }

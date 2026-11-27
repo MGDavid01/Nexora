@@ -22,15 +22,8 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { Desplegable } from "../components/Desplegable";
 import { cn } from "cn";
 
 export type FamiliaAlta = "cliente" | "proveedor" | "administrador";
@@ -499,20 +492,14 @@ function CamposPerfilProveedor() {
           <input key={nombre} type="hidden" name="categorias" value={nombre} />
         ))}
         {disponibles.length > 0 ? (
-          <Select key={categorias.join("|")} onValueChange={agregarCategoria}>
-            <SelectTrigger id="alta-categorias" className="w-full">
-              <SelectValue placeholder="Elige una categoría" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectGroup>
-                {disponibles.map((nombre) => (
-                  <SelectItem key={nombre} value={nombre}>
-                    {nombre}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+          <Desplegable
+            key={categorias.join("|")}
+            id="alta-categorias"
+            className="w-full"
+            placeholder="Elige una categoría"
+            onChange={agregarCategoria}
+            opciones={disponibles.map((nombre) => ({ valor: nombre, etiqueta: nombre }))}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">Ya están las categorías disponibles.</p>
         )}

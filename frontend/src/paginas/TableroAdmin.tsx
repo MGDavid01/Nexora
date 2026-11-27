@@ -19,6 +19,7 @@ import {
 } from "react-icons/lu";
 import { Link } from "react-router-dom";
 import { useAdminTopbarAcciones, useAdminTopbarTitulo } from "../admin/AdminTopbar";
+import { BarraScroll } from "../components/BarraScroll";
 import { obtenerTableroAdmin, type InicioAdmin, type SerieAltas, type SerieComision, type VigilanciaPerfilItem } from "../api";
 import "../tablero-admin.css";
 
@@ -288,6 +289,7 @@ export function TableroAdmin() {
       <div className="escenas">
         {/* ───────────────────────── Operación ───────────────────────── */}
         <div className={escena === "operacion" ? "escena activa" : "escena"} role="tabpanel" aria-label="Operación">
+          <BarraScroll className="escena-scroll">
           <div className="stats">
             <Stat icono={<LuInbox aria-hidden />} etiqueta="Nuevas" valor={datos.nuevas_24h} pie="últimas 24 horas" tono="info" cargando={cargando} retraso={0} />
             <Stat icono={<LuTimer aria-hidden />} etiqueta="En proceso" valor={datos.en_proceso} pie="abiertas en la plataforma" tono="acento" cargando={cargando} retraso={40} />
@@ -457,10 +459,12 @@ export function TableroAdmin() {
               </div>
             )}
           </article>
+          </BarraScroll>
         </div>
 
         {/* ───────────────────────── Comunidad ───────────────────────── */}
         <div className={escena === "comunidad" ? "escena activa" : "escena"} role="tabpanel" aria-label="Comunidad">
+          <BarraScroll className="escena-scroll">
           <div className="stats">
             <Stat icono={<LuUsers aria-hidden />} etiqueta="Clientes" valor={datos.clientes} pie="perfiles registrados" tono="info" cargando={cargando} retraso={0} />
             <Stat icono={<LuWrench aria-hidden />} etiqueta="Proveedores" valor={datos.proveedores} pie="perfiles registrados" tono="acento" cargando={cargando} retraso={40} />
@@ -569,6 +573,7 @@ export function TableroAdmin() {
               </div>
             )}
           </article>
+          </BarraScroll>
         </div>
       </div>
     </section>

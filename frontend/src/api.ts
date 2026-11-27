@@ -335,6 +335,7 @@ export type UsuarioLista = Usuario & {
   perfil_nombre: string;
   bloqueado: boolean;
   conteo_marcas: number;
+  advertencias_ciclo: number;
   baja_solicitada: boolean;
 };
 

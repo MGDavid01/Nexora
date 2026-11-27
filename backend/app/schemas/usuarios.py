@@ -21,6 +21,7 @@ class UsuarioListaOut(BaseModel):
     perfil_nombre: str
     bloqueado: bool
     conteo_marcas: int
+    advertencias_ciclo: int = 0
     baja_solicitada: bool
     baja_procesada: bool
 

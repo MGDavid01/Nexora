@@ -156,7 +156,8 @@ def test_aplicar_marca_vale_sin_smtp(monkeypatch: pytest.MonkeyPatch) -> None:
         )
     )
     assert marca.codigo == CodigoMarca.uso_indebido_reclamacion
-    assert perfil.conteo_marcas == 1
+    assert perfil.conteo_marcas == 0
+    assert perfil.advertencias_ciclo == 1
     assert perfil.bloqueado is False
 
 

@@ -764,10 +764,12 @@
   background: var(--hub-surface) !important;
 }
 
-.marco-admin .vista-usuarios-v2 .lista-scroll {
+.marco-admin .vista-usuarios-v2 .vl-scroll {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+}
+
+.marco-admin .vista-usuarios-v2 .vl-scroll.barra-scroll .barra-scroll-vista {
   padding: 0 0 16px;
 }
 
@@ -813,10 +815,11 @@
 .marco-admin .vista-usuario-detalle .ficha-crm-izq,
 .marco-admin .vista-usuario-detalle .ficha-crm-der {
   min-height: 0;
-  overflow: auto;
-  overflow-x: hidden;
+  overflow: hidden;
   background: var(--hub-surface);
   padding: 20px 16px 28px;
+  display: flex;
+  flex-direction: column;
 }
 
 .marco-admin .vista-usuario-detalle .ficha-crm-izq {
@@ -1072,7 +1075,9 @@
   flex: 0 1 auto;
   min-height: 0;
   max-height: min(42vh, 22rem);
-  overflow: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   padding: 10px 12px 14px;
 }
 
@@ -1386,15 +1391,18 @@
   font-size: 1.2rem;
 }
 
-.marco-admin .hub-tabs-caso {
+.marco-admin .hub-tabs-caso,
+.marco-admin .vista-detalle-caso > .expediente-subtabs {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  gap: 0;
   overflow: hidden;
+  background: var(--hub-surface);
 }
 
-.marco-admin .hub-tabs-caso [data-slot="tabs-list"] {
+.marco-admin .hub-tabs-caso > [data-slot="tabs-list"] {
   flex-shrink: 0;
   width: 100%;
   justify-content: flex-start;
@@ -1404,15 +1412,23 @@
   border-radius: 0;
 }
 
-.marco-admin .hub-tabs-caso [data-slot="tabs-trigger"] {
+.marco-admin .hub-tabs-caso > [data-slot="tabs-list"] [data-slot="tabs-trigger"] {
   flex: none;
   min-width: 7rem;
 }
 
-.marco-admin .hub-tabs-caso [data-slot="tabs-content"] {
+.marco-admin .hub-tabs-caso > [data-slot="tabs-content"] {
+  flex: 1;
   min-height: 0;
-  overflow: auto;
-  padding: 16px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+
+.marco-admin .hub-tabs-caso > [data-slot="tabs-content"][data-state="inactive"],
+.marco-admin .hub-tabs-caso > [data-slot="tabs-content"][hidden] {
+  display: none;
 }
 
 .marco-admin .vista-detalle-caso .escena {
@@ -1421,17 +1437,28 @@
   transform: none;
   filter: none;
   pointer-events: auto;
-  overflow: visible;
+  display: flex;
+  flex-direction: column;
 }
 
 .marco-admin .vista-detalle-caso .pista-scroll {
   display: none;
 }
 
-.marco-admin .vista-detalle-caso .escena {
-  display: flex;
-  flex-direction: column;
+.marco-admin .vista-detalle-caso .escena-caso {
+  flex: 1;
+  min-height: 0;
+  gap: 0;
+  overflow: hidden;
+  background: var(--hub-surface);
+}
+
+.marco-admin .vista-detalle-caso .escena-atencion {
+  flex: 1;
+  min-height: 0;
   gap: 16px;
+  overflow: auto;
+  padding: 16px 24px 24px;
 }
 
 .marco-admin .vista-detalle-caso .fila-arriba,

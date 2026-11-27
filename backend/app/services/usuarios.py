@@ -318,18 +318,21 @@ def _fila(
 ) -> UsuarioListaOut:
     bloqueado = False
     conteo = 0
+    advertencias_ciclo = 0
     perfil_nombre = "Plataforma"
     if usuario.perfil_cliente_id is not None:
         perfil = clientes.get(usuario.perfil_cliente_id)
         if perfil is not None:
             bloqueado = perfil.bloqueado
             conteo = perfil.conteo_marcas
+            advertencias_ciclo = perfil.advertencias_ciclo
             perfil_nombre = perfil.nombre_comercial or "Persona"
     elif usuario.perfil_proveedor_id is not None:
         perfil = proveedores.get(usuario.perfil_proveedor_id)
         if perfil is not None:
             bloqueado = perfil.bloqueado
             conteo = perfil.conteo_marcas
+            advertencias_ciclo = perfil.advertencias_ciclo
             perfil_nombre = perfil.nombre_comercial
     return UsuarioListaOut(
         id=usuario.id,
@@ -343,6 +346,7 @@ def _fila(
         perfil_nombre=perfil_nombre,
         bloqueado=bloqueado,
         conteo_marcas=conteo,
+        advertencias_ciclo=advertencias_ciclo,
         baja_solicitada=usuario.baja_solicitada_en is not None,
         baja_procesada=usuario.baja_procesada_en is not None,
     )

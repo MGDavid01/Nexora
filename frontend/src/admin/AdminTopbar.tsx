@@ -20,6 +20,11 @@ const AdminTopbarContext = createContext<AdminTopbarContextValue | null>(null);
 /** Solo el setter (estable): quien lo consume no se re-renderiza cuando cambian las acciones. */
 const AdminTopbarSetterContext = createContext<((node: ReactNode) => void) | null>(null);
 
+/** true dentro de AdminShell (listas admin pueden usar BarraScroll). */
+export function useEnAdminShell(): boolean {
+  return useContext(AdminTopbarSetterContext) !== null;
+}
+
 export function AdminTopbarProvider({ children }: { children: ReactNode }) {
   const [acciones, setAcciones] = useState<ReactNode>(null);
   const [volver, setVolver] = useState<ReactNode>(null);
@@ -45,11 +50,12 @@ function useAdminTopbarCtx() {
 
 export function AdminTopbarIzq({ lugarPorDefecto }: { lugarPorDefecto: string }) {
   const ctx = useContext(AdminTopbarContext);
-  const lugar = ctx?.titulo ?? lugarPorDefecto;
+  const hayVolver = Boolean(ctx?.volver);
+  const lugar = ctx?.titulo ?? (hayVolver ? null : lugarPorDefecto);
   return (
     <>
-      {ctx?.volver ? <div className="admin-topbar-volver">{ctx.volver}</div> : null}
-      <p className="admin-topbar-lugar">{lugar}</p>
+      {hayVolver ? <div className="admin-topbar-volver">{ctx?.volver}</div> : null}
+      {lugar ? <p className="admin-topbar-lugar">{lugar}</p> : null}
     </>
   );
 }
@@ -98,12 +104,12 @@ export function useAdminTopbarContexto({
   titulo,
 }: {
   volver: ReactNode;
-  titulo: string;
+  titulo?: string | null;
 }) {
   const { setVolver, setTitulo } = useAdminTopbarCtx();
   useEffect(() => {
     setVolver(volver);
-    setTitulo(titulo);
+    setTitulo(titulo ?? null);
     return () => {
       setVolver(null);
       setTitulo(null);

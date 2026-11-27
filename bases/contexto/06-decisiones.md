@@ -177,12 +177,12 @@ El estado vigente también está en `01-establecido.md`.
   - Hay un técnico del perfil asignado antes de `en_curso`.
   - El detalle del historial del cliente lo ven el técnico asignado y los administrativos de ese perfil. Los demás técnicos no. Cada consulta se audita. Quedó precisado en ADR-023.
   - Título, descripción, categoría y ubicación de la solicitud no cambian después de la primera aceptación.
-  - Como máximo una sanción contabilizable por la misma causa.
+  - Como máximo una sanción contabilizable por la misma causa (acotado: ADR-048; cada registro suma aunque el código se repita).
   - Al bloquear un proveedor se descartan sus cotizaciones `enviada` y se detienen sus plazos. Al bloquear un cliente se cancelan sus solicitudes abiertas. Los servicios activos siguen, con aviso a la otra parte. La cuenta bloqueada no entra a otro perfil. El administrador levanta el bloqueo y el conteo no vuelve a cero.
   - Una calificación manual y el 4.5 automático quedan fijos al cierre. La ventana para cambiar el 4.5 quedó descartada en ADR-020.
 - Motivo: el equipo aceptó estos ajustes de la revisión.
 - Alternativas descartadas: dejar los efectos implícitos.
-- Consecuencias: no se agregan estados nuevos. P-015 sigue abierto. La ventana del 4.5 quedó descartada en ADR-020. La advertencia suma al conteo (ADR-022).
+- Consecuencias: no se agregan estados nuevos. P-015 sigue abierto. La ventana del 4.5 quedó descartada en ADR-020. La advertencia suma al conteo (ADR-022). Acotación 2026-11-26 (ADR-048): deja de aplicar «como máximo una sanción contabilizable por la misma causa»; cada registro suma aunque el código se repita.
 
 ### ADR-020 El 4.5 no se cambia
 - Fecha: 2026-10-24
@@ -209,7 +209,7 @@ El estado vigente también está en `01-establecido.md`.
 - Decisión: una advertencia se notifica y suma uno al mismo conteo que una sanción. No bloquea en el momento. A la tercera marca distinta se bloquea el perfil. Una misma causa no suma más de una marca.
 - Motivo: decisión de equipo.
 - Alternativas descartadas: advertencia solo como aviso, sin sumar.
-- Consecuencias: dos advertencias y una sanción bloquean igual que tres sanciones. P-018 queda cerrado.
+- Consecuencias: dos advertencias y una sanción bloquean igual que tres sanciones. P-018 queda cerrado. Acotación 2026-11-26 (ADR-048): deja de aplicar «una misma causa no suma más de una marca» y «tercera marca distinta»; el bloqueo es a la tercera marca del conteo.
 
 ### ADR-023 Quién del proveedor ve el historial
 - Fecha: 2026-10-24
@@ -296,10 +296,10 @@ El estado vigente también está en `01-establecido.md`.
 - Fecha: 2026-11-01
 - Estado: aceptada
 - Contexto: RN-003 y RN-011 cierran el bloqueo a la tercera marca. RN-015 decía «al pedir la baja, deja de entrar» sin decir quién pide ni si el admin procesa. Se barajó dar de baja por las tres marcas.
-- Decisión: tres marcas distintas = bloqueo, como RN-003/RN-011. El admin levanta el bloqueo; el conteo no vuelve a cero. El admin no dispara baja por tres marcas. Baja voluntaria: la pide el usuario del perfil cliente o un administrativo del perfil proveedor, sobre ese perfil (todos sus usuarios). El administrador de plataforma la procesa. El pedido queda registrado; el corte de acceso y el reloj de 12 meses corren al procesar. El resto de RN-015 (borrado de contacto a 12 meses, historial cerrado sin esos datos) se mantiene.
+- Decisión: tres marcas = bloqueo, como RN-003/RN-011. El admin levanta el bloqueo; el conteo no vuelve a cero. El admin no dispara baja por tres marcas. Baja voluntaria: la pide el usuario del perfil cliente o un administrativo del perfil proveedor, sobre ese perfil (todos sus usuarios). El administrador de plataforma la procesa. El pedido queda registrado; el corte de acceso y el reloj de 12 meses corren al procesar. El resto de RN-015 (borrado de contacto a 12 meses, historial cerrado sin esos datos) se mantiene.
 - Motivo: bloqueo es reversible; baja borra contacto a 12 meses. Mezclarlos haría irreversible el tercio de marcas.
 - Alternativas descartadas: tres marcas = baja directa; el corte al pedir, no al procesar.
-- Consecuencias: RN-003, RN-011, RN-014, RN-015, `01` y `05`. ADR-024 se acota, no se revierte.
+- Consecuencias: RN-003, RN-011, RN-014, RN-015, `01` y `05`. ADR-024 se acota, no se revierte. Acotación 2026-11-26 (ADR-048): el bloqueo es a la tercera marca del conteo, no a la tercera causa distinta.
 
 ### ADR-033 ESP32 en el panel del administrador
 - Fecha: 2026-11-01
@@ -332,10 +332,10 @@ El estado vigente también está en `01-establecido.md`.
 - Fecha: 2026-11-01
 - Estado: aceptada
 - Contexto: `04` decía no asumir catálogo cerrado. Solo estaba la reiteración de vencimientos (RN-006). El admin no edita la lista. La marca lleva descripción libre; el notificado ve «equipo Nexora».
-- Decisión: seis causas, identificadas por código por perfil. Una misma causa no suma dos veces. Lista: `reiteracion_vencimiento_24h` (proveedor), `servicio_sin_iniciar` (proveedor), `informe_no_completado` (proveedor; antes `historial_no_completado`, ADR-038), `cancelacion_reiterada_servicio` (ambos), `uso_indebido_reclamacion` (ambos), `alcance_distinto_solicitud` (cliente). No entra cancelar solicitudes de forma reiterada: cancelar para republicar es RN-004.
-- Motivo: lista corta anclada a comportamientos de las RN. Con esas seis, cliente y proveedor pueden acumular tres códigos distintos.
+- Decisión: seis causas, identificadas por código. Lista: `reiteracion_vencimiento_24h` (proveedor), `servicio_sin_iniciar` (proveedor), `informe_no_completado` (proveedor; antes `historial_no_completado`, ADR-038), `cancelacion_reiterada_servicio` (ambos), `uso_indebido_reclamacion` (ambos), `alcance_distinto_solicitud` (cliente). No entra cancelar solicitudes de forma reiterada: cancelar para republicar es RN-004.
+- Motivo: lista corta anclada a comportamientos de las RN.
 - Alternativas descartadas: catálogo editable por el admin; causa «cancelación reiterada de solicitudes»; causa libre como ítem del catálogo.
-- Consecuencias: RN-011. La sección «Lo que no hay que asumir» de `04` sobre el catálogo deja de aplicar.
+- Consecuencias: RN-011. La sección «Lo que no hay que asumir» de `04` sobre el catálogo deja de aplicar. Acotación 2026-11-26 (ADR-048): deja de aplicar «una misma causa no suma dos veces»; el catálogo sigue fijo.
 
 ### ADR-037 Campos y catálogo al abrir una reclamación
 - Fecha: 2026-11-01
@@ -458,6 +458,24 @@ El estado vigente también está en `01-establecido.md`.
 - Motivo: no dejar un trámite abierto sobre un perfil que deja de operar; sin marca porque no hay juicio de RN-011 en la baja.
 - Alternativas descartadas: dejar abierta; cerrar con marca.
 - Consecuencias: P-028 cerrado. RN-017 Reclamación, `01`, `03`, `05`. ADR-035 se acota, no se revierte.
+
+### ADR-049 Tres advertencias equivalen a una sanción automática
+- Fecha: 2026-11-27
+- Estado: aceptada
+- Contexto: ADR-022 y ADR-048 hacían que cada advertencia sumara al mismo `conteo_marcas` que una sanción. En operación, tres advertencias bloqueaban el perfil sin distinguir la escalera advertencia → sanción.
+- Decisión: las advertencias no incrementan `conteo_marcas`. Incrementan `advertencias_ciclo` (0–3). Al tercer aviso del ciclo, el sistema crea una fila de **sanción automática**, notifica, suma una al `conteo_marcas` y reinicia el ciclo a cero. Una sanción registrada manualmente suma una al `conteo_marcas` y también reinicia el ciclo. El bloqueo del perfil sigue siendo a `conteo_marcas = 3` (tres sanciones, manuales y/o automáticas).
+- Motivo: decisión de equipo (operación en Usuarios y Trabajos).
+- Alternativas descartadas: bloquear a la tercera advertencia; no generar fila de sanción automática.
+- Consecuencias: RN-003, RN-011, `01`, `03`, `04`, `05`, `otros/atributos.md`. ADR-022 y ADR-048 se acotan (el conteo de bloqueo es solo sanciones; las advertencias siguen pudiendo repetir código).
+
+### ADR-048 Cada registro de marca suma, aunque se repita el código
+- Fecha: 2026-11-26
+- Estado: aceptada
+- Contexto: ADR-019, ADR-022 y ADR-036 decían que una misma causa (código de catálogo) no suma más de una marca por perfil. El administrador no podía registrar de nuevo el mismo código sobre ese cliente o proveedor, ni en otro caso. En operación hace falta dejar constancia de cada incidente y que cada uno cuente hacia el bloqueo.
+- Decisión: cada acto de registrar una advertencia o una sanción crea una fila y suma uno a `conteo_marcas`, aunque el código ya exista en ese perfil. A la tercera marca (`conteo_marcas = 3`) se bloquea el perfil. Tres veces la misma causa bloquean igual que tres causas distintas. El catálogo de ADR-036 no cambia. El vencimiento de 24 h no crea la marca por sí solo (RN-006): el primer vencimiento no bloquea; el administrador registra `reiteracion_vencimiento_24h` cuando juzga reiteración.
+- Motivo: decisión de equipo (operación en Trabajos y Usuarios).
+- Alternativas descartadas: unicidad `(perfil, código)` con un solo strike; repetir filas en el expediente sin sumar al conteo.
+- Consecuencias: RN-003, RN-011, `01`, `03`, `04`, `05`. ADR-019, ADR-022, ADR-032 y ADR-036 se acotan. Se quitan los índices únicos `sancion_codigo_*_unico`.
 
 
 

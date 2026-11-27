@@ -1,0 +1,80 @@
+.barra-scroll {
+  --barra-scroll-gutter: 10px;
+  --barra-scroll-pulgar: color-mix(in srgb, var(--hub-muted, var(--texto-suave, #646464)) 40%, transparent);
+  --barra-scroll-pulgar-hover: color-mix(in srgb, var(--hub-muted, var(--texto-suave, #646464)) 70%, transparent);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.barra-scroll-vista {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding-inline-end: var(--barra-scroll-gutter);
+  border-radius: inherit;
+  outline: none;
+  scrollbar-width: none;
+}
+
+.barra-scroll-vista::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+.barra-scroll-eje {
+  position: absolute;
+  display: flex;
+  touch-action: none;
+  user-select: none;
+  padding: 4px 2px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.barra-scroll:hover .barra-scroll-eje,
+.barra-scroll:focus-within .barra-scroll-eje {
+  pointer-events: auto;
+}
+
+.barra-scroll-eje-y {
+  top: 4px;
+  right: 0;
+  bottom: 4px;
+  width: var(--barra-scroll-gutter);
+}
+
+.barra-scroll-eje-x {
+  left: 4px;
+  right: 4px;
+  bottom: 0;
+  flex-direction: column;
+  height: var(--barra-scroll-gutter);
+}
+
+.barra-scroll-pulgar {
+  flex: 1;
+  position: relative;
+  border-radius: 999px;
+  background: var(--barra-scroll-pulgar);
+  transition: background 160ms ease;
+}
+
+.barra-scroll-eje:hover .barra-scroll-pulgar,
+.barra-scroll-pulgar:hover {
+  background: var(--barra-scroll-pulgar-hover);
+}
+
+.barra-scroll-esquina {
+  background: transparent;
+}
+
+.barra-scroll .ficha-crm-tabla-wrap {
+  overflow: visible;
+}

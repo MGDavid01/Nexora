@@ -35,6 +35,7 @@ class PerfilCliente(SQLModel, table=True):
     nombre_comercial: str | None = None
     bloqueado: bool = False
     conteo_marcas: int = 0
+    advertencias_ciclo: int = 0
     creado_en: datetime | None = Field(
         default=None,
         sa_column=Column(DateTime(timezone=True), server_default=func.now(), nullable=False),
@@ -50,6 +51,7 @@ class PerfilProveedor(SQLModel, table=True):
     descripcion: str
     bloqueado: bool = False
     conteo_marcas: int = 0
+    advertencias_ciclo: int = 0
     creado_en: datetime | None = Field(
         default=None,
         sa_column=Column(DateTime(timezone=True), server_default=func.now(), nullable=False),
@@ -289,20 +291,6 @@ class Sancion(SQLModel, table=True):
         CheckConstraint(
             "(perfil_cliente_id IS NOT NULL)::int + (perfil_proveedor_id IS NOT NULL)::int = 1",
             name="sancion_un_perfil",
-        ),
-        Index(
-            "sancion_codigo_cliente_unico",
-            "perfil_cliente_id",
-            "codigo",
-            unique=True,
-            postgresql_where=text("perfil_cliente_id IS NOT NULL"),
-        ),
-        Index(
-            "sancion_codigo_proveedor_unico",
-            "perfil_proveedor_id",
-            "codigo",
-            unique=True,
-            postgresql_where=text("perfil_proveedor_id IS NOT NULL"),
         ),
     )
 
