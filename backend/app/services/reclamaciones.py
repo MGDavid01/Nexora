@@ -2,7 +2,6 @@ from datetime import UTC, datetime
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy.exc import IntegrityError
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
@@ -13,9 +12,31 @@ from app.models.enums import (
     EstadoReclamacion,
     FuncionProveedor,
     TipoCuenta,
+    etiqueta_categoria_reclamacion,
 )
+from app.schemas.trabajos import PerfilAfectado, ReclamacionTrabajoOut
 from app.schemas.usuarios import MarcaIn
 from app.services.marcas import aplicar_marca
+
+
+def lado_del_reclamante(usuario: Usuario) -> PerfilAfectado:
+    return "cliente" if usuario.perfil_cliente_id is not None else "proveedor"
+
+
+def reclamacion_a_out(item: Reclamacion, reclamante: Usuario | None) -> ReclamacionTrabajoOut:
+    return ReclamacionTrabajoOut(
+        id=item.id,
+        servicio_id=item.servicio_id,
+        reclamante_usuario_id=item.reclamante_usuario_id,
+        reclamante=reclamante.nombre if reclamante else None,
+        lado=lado_del_reclamante(reclamante) if reclamante else "cliente",
+        categoria=item.categoria,
+        categoria_etiqueta=etiqueta_categoria_reclamacion(item.categoria),
+        motivo=item.motivo,
+        estado=item.estado,
+        creada_en=item.creada_en,
+        cerrada_en=item.cerrada_en,
+    )
 
 
 async def abrir_reclamacion(
@@ -52,19 +73,6 @@ async def abrir_reclamacion(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="El motivo es obligatorio",
         )
-    abierta = (
-        await session.exec(
-            select(Reclamacion).where(
-                Reclamacion.servicio_id == servicio_id,
-                Reclamacion.estado == EstadoReclamacion.abierta,
-            )
-        )
-    ).first()
-    if abierta is not None:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Ya hay una reclamación abierta en este servicio",
-        )
     reclamacion = Reclamacion(
         servicio_id=servicio_id,
         reclamante_usuario_id=actor.id,
@@ -73,13 +81,7 @@ async def abrir_reclamacion(
         estado=EstadoReclamacion.abierta,
     )
     session.add(reclamacion)
-    try:
-        await session.flush()
-    except IntegrityError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="Ya hay una reclamación abierta en este servicio",
-        ) from exc
+    await session.flush()
     return reclamacion
 
 

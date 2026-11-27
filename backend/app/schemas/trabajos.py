@@ -148,6 +148,7 @@ class ReclamacionTrabajoOut(BaseModel):
     servicio_id: UUID
     reclamante_usuario_id: UUID
     reclamante: str | None
+    lado: PerfilAfectado
     categoria: CategoriaReclamacion
     categoria_etiqueta: str
     motivo: str

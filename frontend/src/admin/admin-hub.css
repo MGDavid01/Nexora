@@ -2,23 +2,23 @@
    Lienzo a viewport. El documento no hace scroll: lo hacen .hub-scroll, .hub-rail y las escenas. */
 
 .marco-admin {
-  --hub-ink: #2d3e50;
-  --hub-muted: #646464;
-  --hub-faint: #7b8b9c;
-  --hub-line: #dfe3eb;
-  --hub-canvas: #f5f8fa;
-  --hub-surface: #ffffff;
-  --hub-raised: #eef3f7;
+  --hub-ink: #18181b;
+  --hub-muted: #52525b;
+  --hub-faint: #71717a;
+  --hub-line: #e4e4e7;
+  --hub-canvas: #f4f4f5;
+  --hub-surface: #fafafa;
+  --hub-raised: #ffffff;
   --hub-accent: #306998;
-  --hub-accent-soft: #e4eef6;
-  --hub-accent-ink: #4584b6;
-  --hub-signal: #ffd43b;
-  --hub-ok: #04844b;
-  --hub-ok-bg: #e4f7ed;
+  --hub-accent-soft: #f4f4f5;
+  --hub-accent-ink: #306998;
+  --hub-signal: #a1a1aa;
+  --hub-ok: #047857;
+  --hub-ok-bg: #f4f4f5;
   --hub-warn: #b45309;
-  --hub-warn-bg: #fff6db;
-  --hub-crit: #c23934;
-  --hub-crit-bg: #fde8e7;
+  --hub-warn-bg: #f4f4f5;
+  --hub-crit: #b42318;
+  --hub-crit-bg: #f4f4f5;
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -27,24 +27,31 @@
   font-family: var(--fuente-cuerpo);
 }
 
+.marco-admin h1,
+.marco-admin h2,
+.marco-admin h3,
+.marco-admin h4 {
+  font-family: var(--fuente-cuerpo);
+}
+
 [data-tema="oscuro"] .marco-admin {
-  --hub-ink: #e8eef3;
-  --hub-muted: #9aa8b5;
-  --hub-faint: #7d8b98;
-  --hub-line: #2a3846;
-  --hub-canvas: #0d1116;
-  --hub-surface: #161d25;
-  --hub-raised: #1c2630;
+  --hub-ink: #fafafa;
+  --hub-muted: #a1a1aa;
+  --hub-faint: #71717a;
+  --hub-line: #27272a;
+  --hub-canvas: #09090b;
+  --hub-surface: #111113;
+  --hub-raised: #18181b;
   --hub-accent: #4b8bbe;
-  --hub-accent-soft: #152231;
-  --hub-accent-ink: #ffe873;
-  --hub-signal: #ffd43b;
-  --hub-ok: #86efac;
-  --hub-ok-bg: #14532d;
-  --hub-warn: #ffd43b;
-  --hub-warn-bg: #3a320f;
+  --hub-accent-soft: #18181b;
+  --hub-accent-ink: #fafafa;
+  --hub-signal: #a1a1aa;
+  --hub-ok: #34d399;
+  --hub-ok-bg: #18181b;
+  --hub-warn: #fbbf24;
+  --hub-warn-bg: #18181b;
   --hub-crit: #fb7185;
-  --hub-crit-bg: #3f1520;
+  --hub-crit-bg: #18181b;
 }
 
 .marco-admin [data-slot="sidebar-wrapper"] {
@@ -589,6 +596,7 @@
 
 .marco-admin .vista-inicio {
   gap: 0;
+  background: var(--dash-fondo);
 }
 
 .marco-admin .vista-inicio .cinta {
@@ -599,16 +607,23 @@
 }
 
 .marco-admin .vista-inicio .escenas {
-  padding: 12px 24px 16px;
+  padding: 0;
+}
+
+.marco-admin .vista-inicio .escena {
+  box-sizing: border-box;
+  padding: 0;
 }
 
 .marco-admin .vista-inicio .card {
-  border-radius: 8px;
+  padding: 1.05rem 1.25rem;
+  border-radius: 0;
   box-shadow: none;
 }
 
 .marco-admin .vista-inicio .stat {
-  border-radius: 8px;
+  padding: 1rem 1.2rem;
+  border-radius: 0;
 }
 
 .marco-admin .tablero {

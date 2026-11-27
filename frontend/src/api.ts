@@ -62,7 +62,9 @@ async function leerError(respuesta: Response, status: number): Promise<string> {
     const data = (await respuesta.json()) as { detail?: unknown };
     if (typeof data.detail === "string") return data.detail;
     if (Array.isArray(data.detail) && data.detail.length > 0) {
-      const primero = data.detail[0] as { msg?: string };
+      const primero = data.detail[0] as { loc?: unknown[]; msg?: string };
+      const loc = Array.isArray(primero.loc) ? primero.loc.filter((p) => p !== "body").join(".") : "";
+      if (primero.msg && loc) return `${loc}: ${primero.msg}`;
       if (primero.msg) return primero.msg;
     }
   } catch {
@@ -521,6 +523,7 @@ export type ReclamacionTrabajo = {
   servicio_id: string;
   reclamante_usuario_id: string;
   reclamante: string | null;
+  lado: PerfilAfectadoMarca;
   categoria: string;
   categoria_etiqueta: string;
   motivo: string;
@@ -687,6 +690,7 @@ export type ReclamacionServicio = {
   categoria_etiqueta: string;
   motivo: string;
   estado: string;
+  lado?: PerfilAfectadoMarca;
 };
 
 export type InformeServicio = {
@@ -708,6 +712,7 @@ export type ServicioDetalle = ServicioFlujo & {
   informe: InformeServicio | null;
   calificaciones: CalificacionServicio[];
   reclamacion_abierta: ReclamacionServicio | null;
+  reclamaciones_abiertas?: ReclamacionServicio[];
 };
 
 export type HistorialItem = {

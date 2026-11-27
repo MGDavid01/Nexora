@@ -260,14 +260,6 @@ class Calificacion(SQLModel, table=True):
 
 class Reclamacion(SQLModel, table=True):
     __tablename__ = "reclamacion"
-    __table_args__ = (
-        Index(
-            "reclamacion_abierta_por_servicio",
-            "servicio_id",
-            unique=True,
-            postgresql_where=text("estado = 'abierta'"),
-        ),
-    )
 
     id: uuid.UUID = Field(default_factory=_uuid, primary_key=True)
     servicio_id: uuid.UUID = Field(foreign_key="servicio.id", index=True)

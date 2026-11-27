@@ -233,7 +233,7 @@ Lo mueven los usuarios del perfil proveedor (administrativo o técnico). Para pa
 | `impedimento_ejecucion` | Impedimento para realizar el servicio | administrativo del proveedor | ninguna; suele ir sin marca |
 | `cancelacion_servicio` | Cancelación del servicio | ambos | `cancelacion_reiterada_servicio` |
 
-- Estados: `abierta` → `cerrada`. No se reabre. Un servicio no tiene dos reclamaciones `abierta` a la vez.
+- Estados: `abierta` → `cerrada`. No se reabre. Cliente y proveedor pueden abrir **cuantas reclamaciones quieran** sobre el mismo servicio, aunque ya haya una abierta de su lado o del otro. Cada una se cierra por separado (ADR-050).
 - Abrir una reclamación no cancela el servicio. Cancelar el servicio no abre una reclamación. Son dos actos (ADR-035). Cancelar el servicio **sigue sin** cerrar ni abrir reclamación. Excepción: al procesar baja de perfil, toda reclamación `abierta` de un servicio de **ese** perfil (como cliente o como proveedor) pasa a `cerrada` **sin marca**; no se reabre; no aplica RN-011 Advertencias y sanciones por este cierre (ADR-047). El admin ya está en el acto; el cierre es consecuencia.
 - El administrador atiende la reclamación `abierta`. En ese contexto ve el historial de ambos perfiles de ese servicio. Cada consulta se audita. Eso no es un listado libre de historiales.
 - Al cerrar elige un desenlace: **sin marca** o **con marca** (advertencia o sanción) sobre el perfil que corresponda. Si hay marca, aplica RN-011.

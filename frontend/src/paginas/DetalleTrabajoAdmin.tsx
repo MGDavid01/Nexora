@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { FlagIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, FlagIcon } from "lucide-react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { cn } from "cn";
 import { useAdminTopbarContexto } from "../admin/AdminTopbar";
@@ -32,6 +32,7 @@ import "../usuarios-admin.css";
 import "../trabajos-admin.css";
 
 type PestaniaCaso = "cotizacion" | "servicio";
+type PestaniaMarcasModal = "ver" | "registrar";
 
 const fechaCorta = new Intl.DateTimeFormat("es-MX", {
   day: "2-digit",
@@ -171,16 +172,6 @@ export function DetalleTrabajoAdmin() {
   return (
     <section className="hub-page vista-usuarios-v2 vista-usuario-detalle vista-detalle-caso" aria-label={titulo}>
       {error ? <p className="error-crm">{error}</p> : null}
-
-      {reclamacionAbierta ? (
-        <div className="aviso-detalle" role="status">
-          <LuTriangleAlert aria-hidden />
-          <div>
-            <strong>Reclamación abierta</strong>
-            <span>Revisa la pestaña Servicio para resolverla.</span>
-          </div>
-        </div>
-      ) : null}
 
       {servicio && esPendienteInforme(servicio.estado) ? (
         <div className="aviso-detalle" role="status">
@@ -347,13 +338,20 @@ function ModalMarcasCaso({
 }) {
   const [marcaExpandida, setMarcaExpandida] = useState<string | null>(null);
   const [feedbackPie, setFeedbackPie] = useState<FeedbackMarcaCasoModal | null>(null);
+  const [pestaniaMarcas, setPestaniaMarcas] = useState<PestaniaMarcasModal>("registrar");
+  const nMarcas = expediente.marcas.length;
 
   useEffect(() => {
     if (!abierto) {
       setMarcaExpandida(null);
       setFeedbackPie(null);
+      setPestaniaMarcas("registrar");
     }
   }, [abierto]);
+
+  useEffect(() => {
+    if (feedbackPie?.tipo === "ok") setPestaniaMarcas("ver");
+  }, [feedbackPie]);
 
   function alternarMarca(id: string) {
     setMarcaExpandida((actual) => (actual === id ? null : id));
@@ -371,97 +369,130 @@ function ModalMarcasCaso({
           <DialogTitle>Marcas del caso</DialogTitle>
           <DialogDescription>Advertencias y sanciones ligadas a este trabajo.</DialogDescription>
         </DialogHeader>
-        <div className="modal-marcas-caso-cuerpo">
-          <FormMarcaCaso
-            solicitudId={expediente.solicitud.id}
-            onFeedback={setFeedbackPie}
-            onActualizado={async (siguiente) => onActualizado(siguiente)}
-          />
-          <BarraScroll className="modal-marcas-caso-tabla-wrap ficha-crm-tabla-wrap">
-            <table className="ficha-crm-tabla ficha-crm-tabla-estatica modal-marcas-caso-tabla">
-              <thead>
-                <tr>
-                  <th scope="col">Tipo</th>
-                  <th scope="col">Perfil</th>
-                  <th scope="col">Registro</th>
-                </tr>
-              </thead>
-              <tbody>
-                {expediente.marcas.length === 0 ? (
-                  <tr className="fila-vacia">
-                    <td colSpan={3}>
-                      <p className="vacio modal-marcas-caso-vacio">Sin marcas sobre este caso.</p>
-                    </td>
-                  </tr>
-                ) : (
-                  expediente.marcas.map((m) => {
-                    const abierta = marcaExpandida === m.id;
-                    return (
-                      <Fragment key={m.id}>
-                        <tr
-                          className={cn("modal-marcas-caso-fila", abierta && "modal-marcas-caso-fila--abierta")}
-                          tabIndex={0}
-                          aria-expanded={abierta}
-                          aria-label={`${m.tipo === "advertencia" ? "Advertencia" : "Sanción"} — ${m.etiqueta}`}
-                          onClick={() => alternarMarca(m.id)}
-                          onKeyDown={(evento) => {
-                            if (evento.key === "Enter" || evento.key === " ") {
-                              evento.preventDefault();
-                              alternarMarca(m.id);
-                            }
-                          }}
-                        >
-                          <td>
-                            <span
-                              className={cn(
-                                "pastilla",
-                                m.tipo === "advertencia" ? "pastilla-acento" : "pastilla-bloqueada",
-                              )}
-                            >
-                              {m.tipo === "advertencia" ? "Advertencia" : "Sanción"}
-                            </span>
-                          </td>
-                          <td className="modal-marcas-caso-perfil">
-                            {m.perfil_afectado === "cliente" ? "Cliente" : "Proveedor"}
-                          </td>
-                          <td className="modal-marcas-caso-fecha celda-fecha">{formatearFechaHora(m.creada_en)}</td>
-                        </tr>
-                        {abierta ? (
-                          <tr className="modal-marcas-caso-detalle">
-                            <td colSpan={3}>
-                              <div className="modal-marcas-caso-detalle-cuerpo">
-                                <span className="modal-marcas-caso-etiqueta">{m.etiqueta}</span>
-                                {m.descripcion ? (
-                                  <p className="modal-marcas-caso-descripcion">{m.descripcion}</p>
-                                ) : null}
-                              </div>
-                            </td>
-                          </tr>
-                        ) : null}
-                      </Fragment>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </BarraScroll>
+        <div className="ficha-crm-pestanias" role="tablist" aria-label="Marcas del caso">
+          <button
+            type="button"
+            role="tab"
+            id="marca-caso-tab-registrar"
+            aria-selected={pestaniaMarcas === "registrar"}
+            aria-controls="marca-caso-panel"
+            className={cn("ficha-crm-pestania", pestaniaMarcas === "registrar" && "es-activa")}
+            onClick={() => setPestaniaMarcas("registrar")}
+          >
+            Registrar Marca
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="marca-caso-tab-ver"
+            aria-selected={pestaniaMarcas === "ver"}
+            aria-controls="marca-caso-panel"
+            className={cn("ficha-crm-pestania", pestaniaMarcas === "ver" && "es-activa")}
+            onClick={() => setPestaniaMarcas("ver")}
+          >
+            Ver Marcas
+            {nMarcas > 0 ? <span className="ficha-crm-pestania-n">{nMarcas}</span> : null}
+          </button>
         </div>
-        <DialogFooter className="modal-cotizacion-pie modal-marcas-caso-pie mx-0 mb-0">
-          {feedbackPie ? (
-            <p
-              className={cn(
-                "modal-marcas-caso-feedback-pie",
-                feedbackPie.tipo === "ok" ? "modal-marcas-caso-feedback-pie--ok" : "modal-marcas-caso-feedback-pie--error",
-              )}
-              role={feedbackPie.tipo === "ok" ? "status" : "alert"}
-            >
-              {feedbackPie.texto}
-            </p>
-          ) : null}
-          <Button type="button" variant="outline" onClick={onCerrar}>
-            Cerrar
-          </Button>
-        </DialogFooter>
+        <div
+          id="marca-caso-panel"
+          role="tabpanel"
+          aria-labelledby={pestaniaMarcas === "ver" ? "marca-caso-tab-ver" : "marca-caso-tab-registrar"}
+          className={cn(
+            "modal-marcas-caso-cuerpo",
+            pestaniaMarcas === "ver" ? "modal-marcas-caso-cuerpo--ver" : "modal-marcas-caso-cuerpo--registrar",
+          )}
+        >
+          {pestaniaMarcas === "registrar" ? (
+            <FormMarcaCaso
+              solicitudId={expediente.solicitud.id}
+              onFeedback={setFeedbackPie}
+              onActualizado={async (siguiente) => onActualizado(siguiente)}
+              pie={
+                feedbackPie ? (
+                  <p
+                    className={cn(
+                      "modal-marcas-caso-feedback",
+                      feedbackPie.tipo === "ok" ? "modal-marcas-caso-feedback--ok" : "modal-marcas-caso-feedback--error",
+                    )}
+                    role={feedbackPie.tipo === "ok" ? "status" : "alert"}
+                  >
+                    {feedbackPie.texto}
+                  </p>
+                ) : null
+              }
+            />
+          ) : (
+            <BarraScroll className="modal-marcas-caso-tabla-wrap ficha-crm-tabla-wrap">
+              <table className="ficha-crm-tabla ficha-crm-tabla-estatica modal-marcas-caso-tabla">
+                <thead>
+                  <tr>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Perfil</th>
+                    <th scope="col">Registro</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {nMarcas === 0 ? (
+                    <tr className="fila-vacia">
+                      <td colSpan={3}>
+                        <p className="vacio modal-marcas-caso-vacio">Sin marcas sobre este caso.</p>
+                      </td>
+                    </tr>
+                  ) : (
+                    expediente.marcas.map((m) => {
+                      const abierta = marcaExpandida === m.id;
+                      return (
+                        <Fragment key={m.id}>
+                          <tr
+                            className={cn("modal-marcas-caso-fila", abierta && "modal-marcas-caso-fila--abierta")}
+                            tabIndex={0}
+                            aria-expanded={abierta}
+                            aria-label={`${m.tipo === "advertencia" ? "Advertencia" : "Sanción"} — ${m.etiqueta}`}
+                            onClick={() => alternarMarca(m.id)}
+                            onKeyDown={(evento) => {
+                              if (evento.key === "Enter" || evento.key === " ") {
+                                evento.preventDefault();
+                                alternarMarca(m.id);
+                              }
+                            }}
+                          >
+                            <td>
+                              <span
+                                className={cn(
+                                  "pastilla",
+                                  m.tipo === "advertencia" ? "pastilla-acento" : "pastilla-bloqueada",
+                                )}
+                              >
+                                {m.tipo === "advertencia" ? "Advertencia" : "Sanción"}
+                              </span>
+                            </td>
+                            <td className="modal-marcas-caso-perfil">
+                              {m.perfil_afectado === "cliente" ? "Cliente" : "Proveedor"}
+                            </td>
+                            <td className="modal-marcas-caso-fecha celda-fecha">{formatearFechaHora(m.creada_en)}</td>
+                          </tr>
+                          {abierta ? (
+                            <tr className="modal-marcas-caso-detalle">
+                              <td colSpan={3}>
+                                <div className="modal-marcas-caso-detalle-cuerpo">
+                                  <span className="modal-marcas-caso-etiqueta">{m.etiqueta}</span>
+                                  {m.descripcion ? (
+                                    <p className="modal-marcas-caso-descripcion">{m.descripcion}</p>
+                                  ) : null}
+                                </div>
+                              </td>
+                            </tr>
+                          ) : null}
+                        </Fragment>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </BarraScroll>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -586,12 +617,11 @@ function ModalCotizacion({
 
 function PestaniaServicio({
   expediente,
-  reclamacionAbierta,
   onActualizado,
   onAbrirMarcas,
 }: {
   expediente: ExpedienteTrabajo;
-  reclamacionAbierta: ExpedienteTrabajo["reclamaciones"][number] | null;
+  reclamacionAbierta?: ExpedienteTrabajo["reclamaciones"][number] | null;
   onActualizado: (siguiente: ExpedienteTrabajo) => void;
   onAbrirMarcas: () => void;
 }) {
@@ -670,74 +700,174 @@ function PestaniaServicio({
         )}
       </SeccionColapsable>
 
-      <SeccionColapsable titulo="Calificaciones" abierta>
-        {servicio.calificaciones.length === 0 ? (
-          <p className="ficha-crm-seccion-nota">Pendientes o no aplican hasta cerrar el servicio.</p>
-        ) : (
-          <>
-            <dl className="props-crm">
-              <dt>Cliente</dt>
-              <dd>
-                {calCliente ? `${calCliente.valor}${calCliente.es_automatica ? " · automática" : ""}` : "—"}
-              </dd>
-              <dt>Proveedor</dt>
-              <dd>
-                {calProveedor ? `${calProveedor.valor}${calProveedor.es_automatica ? " · automática" : ""}` : "—"}
-              </dd>
-            </dl>
-            {calCliente?.es_automatica || calProveedor?.es_automatica ? (
-              <p className="ficha-crm-seccion-nota">4.5 si no calificó (automática).</p>
-            ) : null}
-          </>
-        )}
-      </SeccionColapsable>
+      <div className="ficha-caso-servicio-par">
+        <SeccionColapsable
+          titulo="Calificaciones"
+          colapsable={false}
+          className="ficha-crm-seccion-calificaciones"
+          cuerpoClassName={servicio.calificaciones.length === 0 ? "ficha-crm-seccion-cuerpo--centrado" : undefined}
+        >
+          {servicio.calificaciones.length === 0 ? (
+            <p className="ficha-crm-seccion-nota">Calificaciones pendientes.</p>
+          ) : (
+            <>
+              <dl className="props-crm">
+                <dt>Cliente</dt>
+                <dd>
+                  {calCliente ? `${calCliente.valor}${calCliente.es_automatica ? " · automática" : ""}` : "—"}
+                </dd>
+                <dt>Proveedor</dt>
+                <dd>
+                  {calProveedor ? `${calProveedor.valor}${calProveedor.es_automatica ? " · automática" : ""}` : "—"}
+                </dd>
+              </dl>
+              {calCliente?.es_automatica || calProveedor?.es_automatica ? (
+                <p className="ficha-crm-seccion-nota">4.5 si no calificó (automática).</p>
+              ) : null}
+            </>
+          )}
+        </SeccionColapsable>
 
-      <SeccionColapsable titulo="Reclamación" abierta>
-        {expediente.reclamaciones.length === 0 ? (
-          <p className="ficha-crm-seccion-nota">Sin reclamación. Cancelar el servicio no es reclamar.</p>
-        ) : (
-          <ul className="ficha-caso-lista">
-            {expediente.reclamaciones.map((r) => (
-              <li key={r.id}>
-                <strong>{r.estado === "abierta" ? "Abierta" : "Cerrada"}</strong> · {r.categoria_etiqueta}: {r.motivo}
-                <span className="ficha-crm-caso-meta">
-                  {r.reclamante ? `${r.reclamante} · ` : ""}
-                  {formatearFechaHora(r.creada_en)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {reclamacionAbierta ? (
-          <FormCerrarReclamacion
-            solicitudId={expediente.solicitud.id}
-            reclamacion={reclamacionAbierta}
-            onActualizado={async (siguiente) => onActualizado(siguiente)}
-          />
-        ) : null}
-      </SeccionColapsable>
+        <BloqueReclamaciones expediente={expediente} onActualizado={onActualizado} />
+      </div>
 
     </div>
+  );
+}
+
+function BloqueReclamaciones({
+  expediente,
+  onActualizado,
+}: {
+  expediente: ExpedienteTrabajo;
+  onActualizado: (siguiente: ExpedienteTrabajo) => void;
+}) {
+  const lista = expediente.reclamaciones;
+  const n = lista.length;
+  const [indice, setIndice] = useState(0);
+  const indiceClamped = n === 0 ? 0 : Math.min(indice, n - 1);
+  const actual = n > 0 ? lista[indiceClamped] : null;
+  const hayAbierta = lista.some((r) => r.estado === "abierta");
+
+  function ir(delta: number) {
+    if (n < 2) return;
+    setIndice((actualIndice) => {
+      const base = Math.min(actualIndice, n - 1);
+      return (base + delta + n) % n;
+    });
+  }
+
+  const extra =
+    n > 1 ? (
+      <div className="ficha-caso-reclamacion-nav" role="group" aria-label="Reclamaciones del caso">
+        <button
+          type="button"
+          className="ficha-caso-reclamacion-nav-btn"
+          aria-label="Reclamación anterior"
+          onClick={() => ir(-1)}
+        >
+          <ChevronLeftIcon />
+        </button>
+        <span className="ficha-caso-reclamacion-nav-pos">
+          {indiceClamped + 1} / {n}
+        </span>
+        <button
+          type="button"
+          className="ficha-caso-reclamacion-nav-btn"
+          aria-label="Reclamación siguiente"
+          onClick={() => ir(1)}
+        >
+          <ChevronRightIcon />
+        </button>
+      </div>
+    ) : null;
+
+  return (
+    <SeccionColapsable
+      titulo="Reclamación"
+      colapsable={false}
+      variante="reclamacion"
+      extra={extra}
+      cabeceraDestacada={hayAbierta}
+      cuerpoClassName={n === 0 ? "ficha-crm-seccion-cuerpo--centrado" : undefined}
+    >
+      {!actual ? (
+        <p className="ficha-crm-seccion-nota">Sin reclamaciones enviadas.</p>
+      ) : (
+        <article className={cn("ficha-caso-reclamacion", actual.estado === "abierta" && "es-abierta")}>
+          <div className="ficha-caso-reclamacion-cab">
+            <span className={cn("pastilla", actual.lado === "cliente" ? "pastilla-acento" : "pastilla")}>
+              {actual.lado === "cliente" ? "Cliente" : "Proveedor"}
+            </span>
+            <span className={cn("ficha-caso-reclamacion-estado", actual.estado === "abierta" && "es-abierta")}>
+              {actual.estado === "abierta" ? "Abierta" : "Cerrada"}
+            </span>
+          </div>
+          <p className="ficha-caso-reclamacion-texto">
+            {actual.categoria_etiqueta}: {actual.motivo}
+          </p>
+          <span className="ficha-crm-caso-meta">
+            {actual.reclamante ? `${actual.reclamante} · ` : ""}
+            {formatearFechaHora(actual.creada_en)}
+          </span>
+          {actual.estado === "abierta" ? (
+            <FormCerrarReclamacion
+              solicitudId={expediente.solicitud.id}
+              reclamacion={actual}
+              onActualizado={async (siguiente) => onActualizado(siguiente)}
+            />
+          ) : null}
+        </article>
+      )}
+    </SeccionColapsable>
   );
 }
 
 function SeccionColapsable({
   titulo,
   abierta = true,
+  colapsable = true,
+  variante,
+  extra,
+  cabeceraDestacada = false,
+  className,
+  cuerpoClassName,
   children,
 }: {
   titulo: string;
   abierta?: boolean;
+  colapsable?: boolean;
+  variante?: "reclamacion";
+  extra?: ReactNode;
+  cabeceraDestacada?: boolean;
+  className?: string;
+  cuerpoClassName?: string;
   children: ReactNode;
 }) {
   const [abierto, setAbierto] = useState(abierta);
+  const mostrarCuerpo = colapsable ? abierto : true;
   return (
-    <section className="ficha-crm-seccion">
-      <button type="button" className="ficha-crm-seccion-cab" aria-expanded={abierto} onClick={() => setAbierto((v) => !v)}>
-        <span aria-hidden>{abierto ? "▾" : "▸"}</span>
-        <span>{titulo}</span>
-      </button>
-      {abierto ? <div className="ficha-crm-seccion-cuerpo">{children}</div> : null}
+    <section
+      className={cn(
+        "ficha-crm-seccion",
+        !colapsable && "ficha-crm-seccion-fija",
+        variante === "reclamacion" && "ficha-crm-seccion-reclamacion",
+        cabeceraDestacada && "ficha-crm-seccion-reclamacion--abierta",
+        className,
+      )}
+    >
+      {colapsable ? (
+        <button type="button" className="ficha-crm-seccion-cab" aria-expanded={abierto} onClick={() => setAbierto((v) => !v)}>
+          <span aria-hidden>{abierto ? "▾" : "▸"}</span>
+          <span>{titulo}</span>
+        </button>
+      ) : (
+        <div className={cn("ficha-crm-seccion-cab ficha-crm-seccion-cab--fija", extra && "ficha-crm-seccion-cab--con-estado")}>
+          <span className="ficha-crm-seccion-cab-titulo">{titulo}</span>
+          {extra}
+        </div>
+      )}
+      {mostrarCuerpo ? <div className={cn("ficha-crm-seccion-cuerpo", cuerpoClassName)}>{children}</div> : null}
     </section>
   );
 }

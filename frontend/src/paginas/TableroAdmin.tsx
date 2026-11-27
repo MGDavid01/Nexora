@@ -1,17 +1,11 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type PointerEvent as PunteroReact, type ReactNode } from "react";
 import {
   LuArrowUpRight,
-  LuBan,
-  LuCircleCheck,
   LuCircleX,
   LuFileCheck,
-  LuFlag,
   LuInbox,
-  LuRepeat,
-  LuShieldAlert,
   LuStar,
   LuTimer,
-  LuTriangleAlert,
   LuUserMinus,
   LuUserPlus,
   LuUsers,
@@ -20,7 +14,7 @@ import {
 import { Link } from "react-router-dom";
 import { useAdminTopbarAcciones, useAdminTopbarTitulo } from "../admin/AdminTopbar";
 import { BarraScroll } from "../components/BarraScroll";
-import { obtenerTableroAdmin, type InicioAdmin, type SerieAltas, type SerieComision, type VigilanciaPerfilItem } from "../api";
+import { obtenerTableroAdmin, type InicioAdmin, type SerieAltas, type SerieComision } from "../api";
 import "../tablero-admin.css";
 
 type Escena = "operacion" | "comunidad";
@@ -125,6 +119,11 @@ function tendencia(serie: number[]): number | null {
   return Math.round(((actual - prev) / prev) * 100);
 }
 
+function entre(min: number, max: number, valor: number): number {
+  return Math.min(max, Math.max(min, valor));
+}
+
+/** Curva suave sin overshoot: los controles no salen del tramo entre dos puntos. */
 function trayectoriaSuave(pts: readonly (readonly [number, number])[]): string {
   if (pts.length === 0) return "";
   if (pts.length === 1) return `M${pts[0][0]},${pts[0][1]}`;
@@ -134,10 +133,14 @@ function trayectoriaSuave(pts: readonly (readonly [number, number])[]): string {
     const p1 = pts[i];
     const p2 = pts[i + 1];
     const p3 = pts[Math.min(pts.length - 1, i + 2)];
-    const c1x = p1[0] + (p2[0] - p0[0]) / 6;
-    const c1y = p1[1] + (p2[1] - p0[1]) / 6;
-    const c2x = p2[0] - (p3[0] - p1[0]) / 6;
-    const c2y = p2[1] - (p3[1] - p1[1]) / 6;
+    const minX = Math.min(p1[0], p2[0]);
+    const maxX = Math.max(p1[0], p2[0]);
+    const minY = Math.min(p1[1], p2[1]);
+    const maxY = Math.max(p1[1], p2[1]);
+    const c1x = entre(minX, maxX, p1[0] + (p2[0] - p0[0]) / 6);
+    const c1y = entre(minY, maxY, p1[1] + (p2[1] - p0[1]) / 6);
+    const c2x = entre(minX, maxX, p2[0] - (p3[0] - p1[0]) / 6);
+    const c2y = entre(minY, maxY, p2[1] - (p3[1] - p1[1]) / 6);
     d += ` C${c1x.toFixed(2)},${c1y.toFixed(2)} ${c2x.toFixed(2)},${c2y.toFixed(2)} ${p2[0].toFixed(2)},${p2[1].toFixed(2)}`;
   }
   return d;
@@ -145,26 +148,28 @@ function trayectoriaSuave(pts: readonly (readonly [number, number])[]): string {
 
 export function TableroAdmin() {
   const [datos, setDatos] = useState<InicioAdmin>(VACIO);
-  const [vigilancia, setVigilancia] = useState<VigilanciaPerfilItem[]>([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [categoria, setCategoria] = useState<string | null>(null);
   const [mix, setMix] = useState<string | null>(null);
   const [escena, setEscena] = useState<Escena>("operacion");
+  const lienzo = useRef<HTMLElement>(null);
+  const escenaActual = useRef<Escena>(escena);
+  const ruedaBloqueada = useRef(false);
+  escenaActual.current = escena;
 
   useEffect(() => {
     let activo = true;
     const demo = import.meta.env.DEV && new URLSearchParams(window.location.search).has("demo");
     const fuente = demo
-      ? new Promise<{ inicio: InicioAdmin; vigilancia?: VigilanciaPerfilItem[] }>((resuelve) =>
-          window.setTimeout(() => resuelve({ inicio: datosDemo(), vigilancia: [] }), 500),
+      ? new Promise<{ inicio: InicioAdmin }>((resuelve) =>
+          window.setTimeout(() => resuelve({ inicio: datosDemo() }), 500),
         )
       : obtenerTableroAdmin();
     fuente
       .then((respuesta) => {
         if (!activo) return;
         setDatos(respuesta.inicio);
-        setVigilancia(respuesta.vigilancia ?? []);
         setCargando(false);
       })
       .catch((causa: unknown) => {
@@ -179,7 +184,6 @@ export function TableroAdmin() {
 
   const categoriaElegida = datos.categorias.find((item) => item.nombre === categoria) ?? null;
   const comision = categoriaElegida?.comision ?? datos.comision;
-  const ambitoComision = categoriaElegida?.nombre ?? "Todas las categorías";
   const mixElegido = datos.mix.find((item) => item.nombre === mix) ?? null;
   const crecimiento = mixElegido?.crecimiento ?? datos.crecimiento;
   const maxCategoria = Math.max(...datos.categorias.map((item) => item.solicitudes_abiertas), 1);
@@ -189,17 +193,11 @@ export function TableroAdmin() {
 
   const decididas = datos.cotizaciones_aceptadas + datos.cotizaciones_rechazadas;
   const tasaAceptacion = decididas > 0 ? Math.round((datos.cotizaciones_aceptadas / decididas) * 100) : null;
-  const plazosTotal = datos.plazos_hasta_6h + datos.plazos_6_a_12h + datos.plazos_12_a_24h + datos.plazos_vencidas;
-
-  const fecha = new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" }).format(new Date());
-  const fechaTexto = fecha.charAt(0).toUpperCase() + fecha.slice(1);
-
   useAdminTopbarTitulo("Panel de control");
 
   const accionesTopbar = useMemo(
     () => (
       <div className="dash-top-lado">
-        <p className="dash-fecha">{fechaTexto}</p>
         <div className="segmentado" role="tablist" aria-label="Secciones del panel">
           <button
             type="button"
@@ -222,83 +220,62 @@ export function TableroAdmin() {
         </div>
       </div>
     ),
-    [escena, fechaTexto],
+    [escena],
   );
   useAdminTopbarAcciones(accionesTopbar);
 
-  const alertas: { tono: Tono; texto: string; a: string }[] = [];
-  const n = (cantidad: number, singular: string, plural: string) => `${cantidad} ${cantidad === 1 ? singular : plural}`;
-  if (datos.plazos_vencidas > 0)
-    alertas.push({ tono: "critico", texto: `${n(datos.plazos_vencidas, "vencida", "vencidas")} sin cotizar`, a: "/admin/trabajos" });
-  if (datos.plazos_hasta_6h > 0)
-    alertas.push({ tono: "alto", texto: `${n(datos.plazos_hasta_6h, "vence", "vencen")} en menos de 6 h`, a: "/admin/trabajos" });
-  if (datos.reincidentes_24h > 0)
-    alertas.push({ tono: "alto", texto: `${n(datos.reincidentes_24h, "reincidencia", "reincidencias")} en 24 h`, a: "/admin/usuarios" });
-  if (datos.en_riesgo > 0) {
-    const enRiesgo = vigilancia.filter((perfil) => !perfil.bloqueado && perfil.conteo_marcas === 2);
-    const tiposCompletos = enRiesgo.length === datos.en_riesgo;
-    const soloProveedores =
-      tiposCompletos && enRiesgo.length > 0 && enRiesgo.every((perfil) => perfil.tipo_perfil.startsWith("Proveedor"));
-    const soloClientes =
-      tiposCompletos && enRiesgo.length > 0 && enRiesgo.every((perfil) => perfil.tipo_perfil.startsWith("Cliente"));
-    const texto =
-      tiposCompletos && enRiesgo.length === 1
-        ? `${enRiesgo[0].nombre} en riesgo 2/3`
-        : soloProveedores
-          ? `${n(datos.en_riesgo, "empresa", "empresas")} en riesgo 2/3`
-          : soloClientes
-            ? `${n(datos.en_riesgo, "cliente", "clientes")} en riesgo 2/3`
-            : `${n(datos.en_riesgo, "perfil", "perfiles")} en riesgo 2/3`;
-    const a = soloProveedores
-      ? "/admin/usuarios/negocio?tab=marca"
-      : soloClientes
-        ? "/admin/usuarios/clientes?tab=marca"
-        : "/admin/usuarios";
-    alertas.push({ tono: "alto", texto, a });
-  }
-  if (datos.calificaciones_menores_2 > 0)
-    alertas.push({ tono: "medio", texto: `${n(datos.calificaciones_menores_2, "servicio", "servicios")} bajo 2 ★`, a: "/admin/trabajos" });
+  useEffect(() => {
+    const origen = lienzo.current?.closest(".admin-canvas")?.parentElement ?? lienzo.current;
+    if (!origen) return;
+
+    function onRueda(evento: WheelEvent) {
+      if (ruedaBloqueada.current) {
+        evento.preventDefault();
+        return;
+      }
+      const actual = escenaActual.current;
+      if (evento.deltaY > 24 && actual === "operacion") {
+        evento.preventDefault();
+        ruedaBloqueada.current = true;
+        setEscena("comunidad");
+        window.setTimeout(() => {
+          ruedaBloqueada.current = false;
+        }, 700);
+      } else if (evento.deltaY < -24 && actual === "comunidad") {
+        evento.preventDefault();
+        ruedaBloqueada.current = true;
+        setEscena("operacion");
+        window.setTimeout(() => {
+          ruedaBloqueada.current = false;
+        }, 700);
+      }
+    }
+
+    origen.addEventListener("wheel", onRueda, { passive: false, capture: true });
+    return () => origen.removeEventListener("wheel", onRueda, { capture: true });
+  }, []);
+
+  useEffect(() => {
+    lienzo.current?.querySelector(".escena.activa")?.scrollTo({ top: 0 });
+  }, [escena]);
 
   return (
-    <section className="hub-page vista-inicio">
+    <section ref={lienzo} className="hub-page vista-inicio">
       {error ? <p className="error">{error}</p> : null}
-
-      <div className="cinta" aria-label="Estado general">
-        {cargando ? (
-          <>
-            <span className="hueso hueso-chip" />
-            <span className="hueso hueso-chip" />
-            <span className="hueso hueso-chip" />
-          </>
-        ) : alertas.length > 0 ? (
-          alertas.map((alerta) => (
-            <Link key={alerta.texto} to={alerta.a} className="chip" data-tono={alerta.tono}>
-              <LuTriangleAlert aria-hidden />
-              {alerta.texto}
-              <LuArrowUpRight aria-hidden className="chip-flecha" />
-            </Link>
-          ))
-        ) : (
-          <span className="chip chip-plano" data-tono="ok">
-            <LuCircleCheck aria-hidden />
-            Operación estable · sin pendientes críticos
-          </span>
-        )}
-      </div>
 
       <div className="escenas">
         {/* ───────────────────────── Operación ───────────────────────── */}
         <div className={escena === "operacion" ? "escena activa" : "escena"} role="tabpanel" aria-label="Operación">
           <BarraScroll className="escena-scroll">
+          <div className="lienzo">
           <div className="stats">
-            <Stat icono={<LuInbox aria-hidden />} etiqueta="Nuevas" valor={datos.nuevas_24h} pie="últimas 24 horas" tono="info" cargando={cargando} retraso={0} />
-            <Stat icono={<LuTimer aria-hidden />} etiqueta="En proceso" valor={datos.en_proceso} pie="abiertas en la plataforma" tono="acento" cargando={cargando} retraso={40} />
-            <Stat icono={<LuCircleX aria-hidden />} etiqueta="Rechazadas" valor={datos.rechazadas_7d} pie="últimos 7 días" tono={datos.rechazadas_7d > 0 ? "critico" : "neutro"} cargando={cargando} retraso={80} />
+            <Stat icono={<LuInbox aria-hidden />} etiqueta="Nuevas" valor={datos.nuevas_24h} tono="info" cargando={cargando} retraso={0} />
+            <Stat icono={<LuTimer aria-hidden />} etiqueta="En proceso" valor={datos.en_proceso} tono="acento" cargando={cargando} retraso={40} />
+            <Stat icono={<LuCircleX aria-hidden />} etiqueta="Rechazadas" valor={datos.rechazadas_7d} tono={datos.rechazadas_7d > 0 ? "critico" : "neutro"} cargando={cargando} retraso={80} />
             <Stat
               icono={<LuFileCheck aria-hidden />}
               etiqueta="Con cotización"
               valor={datos.porcentaje_con_cotizacion === null ? "—" : `${datos.porcentaje_con_cotizacion}%`}
-              pie="de las solicitudes abiertas"
               tono="ok"
               cargando={cargando}
               retraso={120}
@@ -310,7 +287,6 @@ export function TableroAdmin() {
               <header className="card-cab">
                 <div className="card-titulos">
                   <h2>Comisión</h2>
-                  <p>{ambitoComision} · últimos 30 días</p>
                 </div>
                 <Link to="/admin/ingresos" className="card-link">
                   Ingresos <LuArrowUpRight aria-hidden />
@@ -329,13 +305,9 @@ export function TableroAdmin() {
                     {deltaComision !== null ? (
                       <span className="delta" data-sube={deltaComision >= 0}>
                         {deltaComision >= 0 ? "▲" : "▼"} {Math.abs(deltaComision)}%
-                        <small>vs. semana anterior</small>
                       </span>
                     ) : null}
                   </div>
-                  <p className="hero-meta">
-                    {mxn.format(comision.base)} en base · {comision.cierres} cierres · escala 5–9 %
-                  </p>
                   <GraficaArea serie={comision.serie} etiquetas={comision.etiquetas} tono="acento" formato={(v) => mxn.format(v)} etiqueta="Comisión diaria de los últimos 30 días" />
                 </div>
               )}
@@ -345,8 +317,7 @@ export function TableroAdmin() {
               <article className="card aparece" style={{ "--d": "180ms" } as CSSProperties}>
                 <header className="card-cab">
                   <div className="card-titulos">
-                    <h2>Categorías</h2>
-                    <p>{categoriaElegida ? `Filtrando: ${categoriaElegida.nombre}` : "Solicitudes abiertas"}</p>
+                    <h2>Categorías{categoriaElegida ? `: ${categoriaElegida.nombre}` : ""}</h2>
                   </div>
                   {categoriaElegida ? (
                     <button type="button" className="card-link" onClick={() => setCategoria(null)}>
@@ -381,47 +352,6 @@ export function TableroAdmin() {
                   </div>
                 )}
               </article>
-
-              <article className="card aparece" style={{ "--d": "220ms" } as CSSProperties}>
-                <header className="card-cab">
-                  <div className="card-titulos">
-                    <h2>Plazo de 24 h</h2>
-                    <p>Tiempo restante para cotizar</p>
-                  </div>
-                  <Link to="/admin/trabajos" className="card-link">
-                    Ver <LuArrowUpRight aria-hidden />
-                  </Link>
-                </header>
-                {cargando ? (
-                  <>
-                    <span className="hueso hueso-pista" />
-                    <span className="hueso hueso-linea" />
-                  </>
-                ) : plazosTotal === 0 ? (
-                  <p className="vacio">Sin solicitudes esperando cotización.</p>
-                ) : (
-                  <>
-                    <div className="plazo-pista" role="img" aria-label={`${plazosTotal} solicitudes por cotizar`}>
-                      {([
-                        ["critico", datos.plazos_hasta_6h],
-                        ["alto", datos.plazos_6_a_12h],
-                        ["medio", datos.plazos_12_a_24h],
-                        ["neutro", datos.plazos_vencidas],
-                      ] as [Tono, number][])
-                        .filter(([, valor]) => valor > 0)
-                        .map(([tono, valor]) => (
-                          <span key={tono} data-tono={tono} style={{ width: `${(valor / plazosTotal) * 100}%` }} />
-                        ))}
-                    </div>
-                    <ul className="plazo-leyenda">
-                      <li data-tono="critico"><i />≤ 6 h<strong>{datos.plazos_hasta_6h}</strong></li>
-                      <li data-tono="alto"><i />6–12 h<strong>{datos.plazos_6_a_12h}</strong></li>
-                      <li data-tono="medio"><i />12–24 h<strong>{datos.plazos_12_a_24h}</strong></li>
-                      <li data-tono="neutro"><i />Vencidas<strong>{datos.plazos_vencidas}</strong></li>
-                    </ul>
-                  </>
-                )}
-              </article>
             </div>
           </div>
 
@@ -429,7 +359,6 @@ export function TableroAdmin() {
             <header className="card-cab">
               <div className="card-titulos">
                 <h2>Cotizaciones</h2>
-                <p>Todas las emitidas en la plataforma</p>
               </div>
               <Link to="/admin/trabajos" className="card-link">
                 Ver <LuArrowUpRight aria-hidden />
@@ -459,25 +388,26 @@ export function TableroAdmin() {
               </div>
             )}
           </article>
+          </div>
           </BarraScroll>
         </div>
 
         {/* ───────────────────────── Comunidad ───────────────────────── */}
         <div className={escena === "comunidad" ? "escena activa" : "escena"} role="tabpanel" aria-label="Comunidad">
           <BarraScroll className="escena-scroll">
+          <div className="lienzo">
           <div className="stats">
-            <Stat icono={<LuUsers aria-hidden />} etiqueta="Clientes" valor={datos.clientes} pie="perfiles registrados" tono="info" cargando={cargando} retraso={0} />
-            <Stat icono={<LuWrench aria-hidden />} etiqueta="Proveedores" valor={datos.proveedores} pie="perfiles registrados" tono="acento" cargando={cargando} retraso={40} />
-            <Stat icono={<LuUserPlus aria-hidden />} etiqueta="Altas" valor={datos.altas_30d} pie="últimos 30 días" tono="ok" cargando={cargando} retraso={80} />
-            <Stat icono={<LuUserMinus aria-hidden />} etiqueta="En baja" valor={datos.en_baja} pie="en proceso de salida" tono={datos.en_baja > 0 ? "alto" : "neutro"} cargando={cargando} retraso={120} />
+            <Stat icono={<LuUsers aria-hidden />} etiqueta="Clientes" valor={datos.clientes} tono="info" cargando={cargando} retraso={0} />
+            <Stat icono={<LuWrench aria-hidden />} etiqueta="Proveedores" valor={datos.proveedores} tono="acento" cargando={cargando} retraso={40} />
+            <Stat icono={<LuUserPlus aria-hidden />} etiqueta="Altas" valor={datos.altas_30d} tono="ok" cargando={cargando} retraso={80} />
+            <Stat icono={<LuUserMinus aria-hidden />} etiqueta="En baja" valor={datos.en_baja} tono={datos.en_baja > 0 ? "alto" : "neutro"} cargando={cargando} retraso={120} />
           </div>
 
-          <div className="zona-principal">
+          <div className="zona-comunidad-media">
             <article className="card card-hero aparece" style={{ "--d": "140ms" } as CSSProperties}>
               <header className="card-cab">
                 <div className="card-titulos">
                   <h2>Crecimiento</h2>
-                  <p>{mixElegido ? mixElegido.nombre : "Toda la plataforma"} · últimos 30 días</p>
                 </div>
                 <div className="segmentado segmentado-mini" role="group" aria-label="Filtrar por tipo de perfil">
                   <button type="button" className={mix === null ? "activo" : ""} aria-pressed={mix === null} onClick={() => setMix(null)}>
@@ -513,66 +443,76 @@ export function TableroAdmin() {
                       </span>
                     ) : null}
                   </div>
-                  <p className="hero-meta">{crecimiento.meta} · altas de perfiles</p>
                   <GraficaArea serie={crecimiento.serie} etiquetas={crecimiento.etiquetas} tono="ok" formato={(v) => `${entero.format(v)} altas`} etiqueta="Altas diarias de los últimos 30 días" />
                 </div>
               )}
             </article>
 
-            <article className="card aparece" style={{ "--d": "180ms" } as CSSProperties}>
-              <header className="card-cab">
-                <div className="card-titulos">
-                  <h2>Sanciones y bloqueos</h2>
-                  <p>Salud de la comunidad</p>
-                </div>
-                <Link to="/admin/usuarios" className="card-link">
-                  Ver <LuArrowUpRight aria-hidden />
-                </Link>
-              </header>
-              {cargando ? (
-                <div className="rejilla-tiles">
-                  <span className="hueso hueso-tile" />
-                  <span className="hueso hueso-tile" />
-                  <span className="hueso hueso-tile" />
-                  <span className="hueso hueso-tile" />
-                </div>
-              ) : (
-                <div className="rejilla-tiles">
-                  <Tile icono={<LuBan aria-hidden />} tono="critico" etiqueta="Bloqueados" valor={datos.bloqueados} />
-                  <Tile icono={<LuShieldAlert aria-hidden />} tono="alto" etiqueta="En riesgo 2/3" valor={datos.en_riesgo} />
-                  <Tile icono={<LuFlag aria-hidden />} tono="medio" etiqueta="Marcas · 30 d" valor={datos.marcas_30d} />
-                  <Tile icono={<LuRepeat aria-hidden />} tono="info" etiqueta="Reinc. 24 h" valor={datos.reincidentes_24h} />
-                </div>
-              )}
-            </article>
-          </div>
+            <div className="zona-comunidad-inferior">
+              <article className="card card-comunidad aparece" style={{ "--d": "180ms" } as CSSProperties}>
+                <header className="card-cab">
+                  <div className="card-titulos">
+                    <h2>Calificaciones</h2>
+                  </div>
+                  <Link to="/admin/trabajos" className="card-link">
+                    Ver <LuArrowUpRight aria-hidden />
+                  </Link>
+                </header>
+                {cargando ? (
+                  <div className="comunidad-cuerpo comunidad-cuerpo--calif">
+                    <span className="hueso hueso-anillo" />
+                    <div className="comunidad-lista-stats">
+                      <span className="hueso hueso-stat" />
+                      <span className="hueso hueso-stat" />
+                      <span className="hueso hueso-stat" />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="comunidad-cuerpo comunidad-cuerpo--calif">
+                    <div className="comunidad-destacado" aria-label={`Promedio ${datos.promedio_calificacion ?? "sin datos"}`}>
+                      <Medidor valor={datos.promedio_calificacion} />
+                    </div>
+                    <ul className="comunidad-lista-stats">
+                      <li>
+                        <MiniStat etiqueta="Sin calificar" valor={datos.sin_calificar} tono="medio" />
+                      </li>
+                      <li>
+                        <MiniStat etiqueta="Menor a 2" valor={datos.calificaciones_menores_2} tono="alto" />
+                      </li>
+                      <li>
+                        <MiniStat etiqueta="Mayor a 4.5" valor={datos.calificaciones_mayores_45} tono="ok" />
+                      </li>
+                    </ul>
+                  </div>
+                )}
+              </article>
 
-          <article className="card card-franja aparece" style={{ "--d": "220ms" } as CSSProperties}>
-            <header className="card-cab">
-              <div className="card-titulos">
-                <h2>Calificaciones</h2>
-                <p>Servicios cerrados con evaluación</p>
-              </div>
-              <Link to="/admin/trabajos" className="card-link">
-                Ver <LuArrowUpRight aria-hidden />
-              </Link>
-            </header>
-            {cargando ? (
-              <div className="franja-cuerpo">
-                <span className="hueso hueso-anillo" />
-                <span className="hueso hueso-bloque" />
-              </div>
-            ) : (
-              <div className="franja-cuerpo">
-                <Medidor valor={datos.promedio_calificacion} />
-                <div className="franja-stats">
-                  <MiniStat etiqueta="Sin calificar" valor={datos.sin_calificar} tono="medio" />
-                  <MiniStat etiqueta="Menor a 2" valor={datos.calificaciones_menores_2} tono="alto" />
-                  <MiniStat etiqueta="Mayor a 4.5" valor={datos.calificaciones_mayores_45} tono="ok" />
-                </div>
-              </div>
-            )}
-          </article>
+              <article className="card card-comunidad aparece" style={{ "--d": "220ms" } as CSSProperties}>
+                <header className="card-cab">
+                  <div className="card-titulos">
+                    <h2>Sanciones y bloqueos</h2>
+                  </div>
+                  <Link to="/admin/usuarios" className="card-link">
+                    Ver <LuArrowUpRight aria-hidden />
+                  </Link>
+                </header>
+                {cargando ? (
+                  <div className="comunidad-cuerpo comunidad-cuerpo--sanciones rejilla-tiles rejilla-tiles--fila">
+                    <span className="hueso hueso-tile" />
+                    <span className="hueso hueso-tile" />
+                    <span className="hueso hueso-tile" />
+                  </div>
+                ) : (
+                  <div className="comunidad-cuerpo comunidad-cuerpo--sanciones rejilla-tiles rejilla-tiles--fila">
+                    <Tile tono="critico" etiqueta="Bloqueados" valor={datos.bloqueados} />
+                    <Tile tono="alto" etiqueta="En riesgo 2/3" valor={datos.en_riesgo} />
+                    <Tile tono="medio" etiqueta="Marcas · 30 d" valor={datos.marcas_30d} />
+                  </div>
+                )}
+              </article>
+            </div>
+          </div>
+          </div>
           </BarraScroll>
         </div>
       </div>
@@ -586,7 +526,6 @@ function Stat({
   icono,
   etiqueta,
   valor,
-  pie,
   tono,
   cargando,
   retraso,
@@ -594,7 +533,6 @@ function Stat({
   icono: ReactNode;
   etiqueta: string;
   valor: string | number;
-  pie: string;
   tono: Tono;
   cargando: boolean;
   retraso: number;
@@ -605,7 +543,6 @@ function Stat({
       <div className="stat-datos">
         <span className="stat-etiqueta">{etiqueta}</span>
         {cargando ? <span className="hueso hueso-valor" /> : <strong className="stat-valor">{typeof valor === "number" ? entero.format(valor) : valor}</strong>}
-        <span className="stat-pie">{pie}</span>
       </div>
     </article>
   );
@@ -620,10 +557,9 @@ function MiniStat({ etiqueta, valor, tono }: { etiqueta: string; valor: number; 
   );
 }
 
-function Tile({ icono, tono, etiqueta, valor }: { icono: ReactNode; tono: Tono; etiqueta: string; valor: number }) {
+function Tile({ tono, etiqueta, valor }: { tono: Tono; etiqueta: string; valor: number }) {
   return (
     <div className="tile" data-tono={tono}>
-      <span className="tile-icono" aria-hidden>{icono}</span>
       <strong>{entero.format(valor)}</strong>
       <span className="tile-etiqueta">{etiqueta}</span>
     </div>
@@ -650,7 +586,7 @@ function GraficaArea({
   const valores = serie.length > 0 ? serie : [0];
   const w = 640;
   const h = 190;
-  const pad = { t: 14, r: 10, b: 10, l: 10 };
+  const pad = { t: 16, r: 18, b: 16, l: 18 };
   const max = Math.max(...valores, 1);
   const innerW = w - pad.l - pad.r;
   const innerH = h - pad.t - pad.b;

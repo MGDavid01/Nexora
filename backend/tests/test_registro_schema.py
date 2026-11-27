@@ -75,3 +75,42 @@ def test_codigo_postal_de_cinco_digitos() -> None:
             tipo=TipoPerfilCliente.persona,
             ubicacion={**UBICACION, "codigo_postal": "220"},
         )
+
+
+def test_cliente_permite_alta_sin_ubicacion() -> None:
+    datos = RegistroCliente(
+        nombre="Ana",
+        correo="ana@example.com",
+        contrasena="secreta123",
+        telefono="6641234567",
+        tipo=TipoPerfilCliente.persona,
+    )
+    assert datos.ubicacion is None
+
+
+def test_proveedor_permite_alta_sin_ubicacion() -> None:
+    datos = RegistroProveedor(
+        nombre="Luis",
+        correo="luis@example.com",
+        contrasena="secreta123",
+        telefono="6641234567",
+        tipo=TipoPerfilProveedor.empresa,
+        nombre_comercial="Soporte Norte",
+        descripcion="Redes y campo",
+        categorias=["Redes"],
+    )
+    assert datos.ubicacion is None
+
+
+def test_proveedor_rechaza_categoria_fuera_del_catalogo() -> None:
+    with pytest.raises(ValidationError):
+        RegistroProveedor(
+            nombre="Luis",
+            correo="luis@example.com",
+            contrasena="secreta123",
+            telefono="6641234567",
+            tipo=TipoPerfilProveedor.empresa,
+            nombre_comercial="Soporte Norte",
+            descripcion="Redes",
+            categorias=["Mantenimiento"],
+        )

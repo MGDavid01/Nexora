@@ -459,6 +459,15 @@ El estado vigente también está en `01-establecido.md`.
 - Alternativas descartadas: dejar abierta; cerrar con marca.
 - Consecuencias: P-028 cerrado. RN-017 Reclamación, `01`, `03`, `05`. ADR-035 se acota, no se revierte.
 
+### ADR-050 Varias reclamaciones abiertas por servicio
+- Fecha: 2026-11-27
+- Estado: aceptada
+- Contexto: RN-017 y el índice `reclamacion_abierta_por_servicio` impedían una segunda reclamación `abierta` en el mismo servicio. Cliente y proveedor no podían reclamar a la vez, ni reiterar el trámite mientras el admin no cerrara el anterior.
+- Decisión: cada parte (cliente o administrativo del proveedor de **ese** servicio) puede abrir las reclamaciones que quiera, aunque ya exista una abierta de su lado o del otro. Cada fila se cierra por separado; no se reabre. El administrador ve de qué lado es cada una. Se quita el índice único parcial.
+- Motivo: decisión de equipo (operación en Trabajos).
+- Alternativas descartadas: una abierta por servicio; una abierta por lado.
+- Consecuencias: RN-017, `01`, `03`, `04`, `05`, `otros/atributos.md`.
+
 ### ADR-049 Tres advertencias equivalen a una sanción automática
 - Fecha: 2026-11-27
 - Estado: aceptada

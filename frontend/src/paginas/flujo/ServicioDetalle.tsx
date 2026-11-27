@@ -145,7 +145,9 @@ export function ServicioDetalle({ servicioId, tecnicos = [], volverA }: Props) {
   const terminar = puedeTerminar(rol, k, detalle.tecnico_usuario_id, usuario);
   const informe = puedeInforme(k, usuario);
   const calificar = puedeCalificar(rol, k, yaCalifique);
-  const reclamar = puedeReclamar(rol, k, detalle.reclamacion_abierta);
+  const reclamacionesAbiertas =
+    detalle.reclamaciones_abiertas ?? (detalle.reclamacion_abierta ? [detalle.reclamacion_abierta] : []);
+  const reclamar = puedeReclamar(rol, k);
   const cancelar = puedeCancelar(rol, k);
   const hayHerramientas = asignar || iniciar || terminar || informe || (!cerrado && (calificar || reclamar || cancelar));
 
@@ -168,7 +170,7 @@ export function ServicioDetalle({ servicioId, tecnicos = [], volverA }: Props) {
     <article className="ficha-servicio hub-page">
       <div className={`ficha-cuerpo${hayHerramientas ? "" : " ficha-cuerpo-sin-herramientas"}`}>
         <section className="ficha-caso" aria-labelledby="ficha-caso">
-          {error || mensaje || detalle.reclamacion_abierta ? (
+          {error || mensaje || reclamacionesAbiertas.length > 0 ? (
             <div className="ficha-avisos">
               {error ? (
                 <Alert variant="destructive">
@@ -180,13 +182,14 @@ export function ServicioDetalle({ servicioId, tecnicos = [], volverA }: Props) {
                   <AlertDescription>{mensaje}</AlertDescription>
                 </Alert>
               ) : null}
-              {detalle.reclamacion_abierta ? (
-                <Alert variant="destructive">
+              {reclamacionesAbiertas.map((item) => (
+                <Alert key={item.id} variant="destructive">
                   <AlertDescription>
-                    Reclamación abierta: {detalle.reclamacion_abierta.categoria_etiqueta}. {detalle.reclamacion_abierta.motivo}
+                    Reclamación abierta ({item.lado === "proveedor" ? "proveedor" : "cliente"}): {item.categoria_etiqueta}.{" "}
+                    {item.motivo}
                   </AlertDescription>
                 </Alert>
-              ) : null}
+              ))}
             </div>
           ) : null}
           {k !== "cancelado" ? (
@@ -627,8 +630,7 @@ function puedeCancelar(rol: string, estado: string) {
   return (rol === "cliente" || rol === "admin_proveedor" || rol === "tecnico") && (estado === "pendiente" || estado === "en_curso");
 }
 
-function puedeReclamar(rol: string, estado: string, abierta: ServicioDetalleDatos["reclamacion_abierta"]) {
-  if (abierta) return false;
+function puedeReclamar(rol: string, estado: string) {
   return (rol === "cliente" || rol === "admin_proveedor") && estado !== "cerrado" && estado !== "cancelado";
 }
 

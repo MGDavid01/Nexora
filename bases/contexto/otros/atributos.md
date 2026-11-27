@@ -196,9 +196,7 @@ Tabla `calificacion`. Una por lado y por servicio.
 
 ## Reclamacion
 
-Tabla `reclamacion`. Trámite sobre un servicio (RN-017, ADR-037). La marca al cerrar no vive aquí: se encuentra por `sancion.reclamacion_id`. No hay `sancion_id` en esta tabla (evita FK circular).
-
-Índice único parcial `reclamacion_abierta_por_servicio`: a lo sumo una fila `abierta` por `servicio_id`.
+Tabla `reclamacion`. Trámite sobre un servicio (RN-017, ADR-037, ADR-050). La marca al cerrar no vive aquí: se encuentra por `sancion.reclamacion_id`. No hay `sancion_id` en esta tabla (evita FK circular). Un servicio puede tener varias filas `abierta` a la vez (cliente y proveedor, incluso varias del mismo lado).
 
 | Atributo | Tipo | Obligatorio | Notas |
 |----------|------|-------------|--------|

@@ -91,6 +91,7 @@ class ReclamacionResumenOut(BaseModel):
     categoria_etiqueta: str
     motivo: str
     estado: str
+    lado: str
 
 
 class InformeOut(BaseModel):
@@ -123,6 +124,7 @@ class ServicioDetalleOut(ServicioOut):
     informe: InformeOut | None = None
     calificaciones: list[CalificacionOut] = Field(default_factory=list)
     reclamacion_abierta: ReclamacionResumenOut | None = None
+    reclamaciones_abiertas: list[ReclamacionResumenOut] = Field(default_factory=list)
 
 
 class HistorialItemOut(BaseModel):

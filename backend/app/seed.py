@@ -23,6 +23,7 @@ from app.models.entities import (
     Ubicacion,
     Usuario,
 )
+from app.models.categorias import CATEGORIAS_SERVICIO
 from app.models.enums import (
     EstadoServicio,
     EstadoSolicitud,
@@ -54,13 +55,7 @@ TRAMOS_COMISION = (
     (Decimal("25000.00"), None, Decimal("9.00")),
 )
 
-CATEGORIAS = (
-    "Soporte técnico",
-    "Redes",
-    "Software",
-    "Hardware",
-    "Ciberseguridad",
-)
+CATEGORIAS = CATEGORIAS_SERVICIO
 
 # Puntos aproximados (WGS84) para el mapa si Nominatim no responde.
 _COORDS = {

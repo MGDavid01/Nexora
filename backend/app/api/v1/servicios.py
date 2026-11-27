@@ -13,7 +13,6 @@ from app.schemas.flujo import (
     TecnicoIn,
 )
 from app.schemas.trabajos import AbrirReclamacionIn, ReclamacionTrabajoOut
-from app.models.enums import etiqueta_categoria_reclamacion
 from app.services.flujo_servicios import (
     asignar_tecnico,
     calificar,
@@ -23,7 +22,7 @@ from app.services.flujo_servicios import (
     registrar_informe,
     terminar_trabajo,
 )
-from app.services.reclamaciones import abrir_reclamacion
+from app.services.reclamaciones import abrir_reclamacion, reclamacion_a_out
 
 router = APIRouter(prefix="/servicios", tags=["servicios"])
 
@@ -83,15 +82,4 @@ async def abrir_reclamacion_servicio(
     reclamacion = await abrir_reclamacion(
         session, actor, servicio_id, datos.categoria, datos.motivo
     )
-    return ReclamacionTrabajoOut(
-        id=reclamacion.id,
-        servicio_id=reclamacion.servicio_id,
-        reclamante_usuario_id=reclamacion.reclamante_usuario_id,
-        reclamante=actor.nombre,
-        categoria=reclamacion.categoria,
-        categoria_etiqueta=etiqueta_categoria_reclamacion(reclamacion.categoria),
-        motivo=reclamacion.motivo,
-        estado=reclamacion.estado,
-        creada_en=reclamacion.creada_en,
-        cerrada_en=reclamacion.cerrada_en,
-    )
+    return reclamacion_a_out(reclamacion, actor)

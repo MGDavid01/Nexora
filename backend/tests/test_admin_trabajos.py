@@ -257,16 +257,31 @@ def test_abrir_sin_categoria_422() -> None:
     assert error.value.status_code == 422
 
 
-def test_segunda_abierta_409() -> None:
-    sesion, cliente, _admin_prov, _tecnico, _administrador, caso = _caso_servicio()
-    asyncio.run(
+def test_varias_abiertas_mismo_servicio() -> None:
+    sesion, cliente, admin_prov, _tecnico, _administrador, caso = _caso_servicio()
+    primera = asyncio.run(
         abrir_reclamacion(sesion, cliente, caso.servicio.id, CategoriaReclamacion.sin_iniciar, "Uno")
     )
-    with pytest.raises(HTTPException) as error:
-        asyncio.run(
-            abrir_reclamacion(sesion, cliente, caso.servicio.id, CategoriaReclamacion.estancado_en_curso, "Dos")
+    segunda = asyncio.run(
+        abrir_reclamacion(sesion, cliente, caso.servicio.id, CategoriaReclamacion.estancado_en_curso, "Dos")
+    )
+    tercera = asyncio.run(
+        abrir_reclamacion(
+            sesion,
+            admin_prov,
+            caso.servicio.id,
+            CategoriaReclamacion.alcance_distinto,
+            "Tres",
         )
-    assert error.value.status_code == 409
+    )
+    assert primera.estado == EstadoReclamacion.abierta
+    assert segunda.estado == EstadoReclamacion.abierta
+    assert tercera.estado == EstadoReclamacion.abierta
+    assert primera.id != segunda.id != tercera.id
+    expediente = asyncio.run(obtener_expediente(sesion, caso.solicitud.id))
+    assert len(expediente.reclamaciones) == 3
+    assert {item.lado for item in expediente.reclamaciones} == {"cliente", "proveedor"}
+    assert all(item.estado == EstadoReclamacion.abierta for item in expediente.reclamaciones)
 
 
 def test_cerrar_sin_marca_no_crea_sancion() -> None:

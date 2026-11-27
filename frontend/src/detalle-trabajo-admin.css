@@ -40,7 +40,7 @@
   margin: 0;
   flex: 1;
   min-width: 0;
-  font-family: var(--fuente-display);
+  font-family: var(--fuente-cuerpo);
   font-size: clamp(1.05rem, 2.5vw, 1.35rem);
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -878,6 +878,7 @@
 }
 
 .modal-cotizacion [data-slot="dialog-title"] {
+  font-family: var(--fuente-cuerpo);
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -1043,21 +1044,101 @@
   font-size: 12px;
 }
 
+/* Mismas pestañas que Cotización / Servicio (ficha-crm-*) dentro del diálogo */
+.modal-marcas-caso .ficha-crm-pestanias {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: nowrap;
+  gap: 0 2px;
+  flex-shrink: 0;
+  padding: 10px 20px 0;
+  background: var(--modal-surface);
+  border-bottom: 1px solid var(--modal-line);
+  overflow-x: auto;
+}
+
+.modal-marcas-caso .ficha-crm-pestania {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 0 10px 10px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--modal-muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.modal-marcas-caso .ficha-crm-pestania:hover {
+  color: var(--modal-ink);
+}
+
+.modal-marcas-caso .ficha-crm-pestania.es-activa {
+  color: var(--modal-ink);
+  font-weight: 600;
+}
+
+.modal-marcas-caso .ficha-crm-pestania.es-activa::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  background: var(--modal-accent);
+}
+
+.modal-marcas-caso .ficha-crm-pestania-n {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.15rem;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--modal-raised);
+  color: var(--modal-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.marco-admin .modal-marcas-caso .ficha-crm-pestania:not([data-slot]) {
+  padding: 0 10px 10px;
+  border-radius: 0;
+  font-weight: inherit;
+  font-size: inherit;
+}
+
 .modal-marcas-caso-cuerpo {
-  display: grid;
-  gap: 14px;
+  display: flex;
+  flex-direction: column;
+  min-height: 260px;
   max-height: min(70vh, 520px);
   padding: 16px 20px 8px;
   overflow-y: auto;
+}
+
+.modal-marcas-caso-cuerpo--ver {
+  padding-top: 14px;
+}
+
+.modal-marcas-caso-cuerpo--registrar .form-marca-caso-modal {
+  flex: 1;
 }
 
 .modal-marcas-caso-tabla-wrap.barra-scroll {
   border: 1px solid var(--modal-line);
   border-radius: 8px;
   background: var(--modal-raised);
-  height: min(28vh, 220px);
-  max-height: min(28vh, 220px);
-  flex: none;
+  flex: 1;
+  min-height: 220px;
+  height: min(46vh, 380px);
+  max-height: min(46vh, 380px);
 }
 
 .modal-marcas-caso-tabla {
@@ -1157,21 +1238,8 @@
   color: var(--modal-muted);
 }
 
-.modal-marcas-caso-cuerpo > .form-detalle-caso {
-  margin-top: 0;
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--modal-line, var(--hub-line));
-}
-
-.modal-marcas-caso-pie {
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 16px;
-}
-
-.modal-marcas-caso-feedback-pie {
+.modal-marcas-caso-feedback {
   margin: 0;
-  margin-right: auto;
   min-width: 0;
   font-size: 13px;
   font-weight: 600;
@@ -1179,20 +1247,42 @@
   overflow-wrap: anywhere;
 }
 
-.modal-marcas-caso-feedback-pie--ok {
+.modal-marcas-caso-feedback--ok {
   color: var(--modal-ok, #04844b);
 }
 
-.modal-marcas-caso-feedback-pie--error {
+.modal-marcas-caso-feedback--error {
   color: var(--modal-crit, #c23934);
 }
 
 .modal-marcas-caso-cuerpo .form-marca-caso-modal {
-  display: grid;
-  gap: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   margin-top: 0;
   padding-top: 0;
   border-top: 0;
+}
+
+.modal-marcas-caso-form-campos {
+  display: grid;
+  gap: 10px;
+}
+
+.modal-marcas-caso-form-acciones {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 2px;
+  padding-top: 12px;
+  border-top: 1px solid var(--modal-line);
+}
+
+.modal-marcas-caso-form-acciones-izq {
+  flex: 1;
+  min-width: 0;
+  margin-right: auto;
 }
 
 .modal-marcas-caso-cuerpo .form-marca-caso-modal.form-expediente {
@@ -1245,10 +1335,19 @@
   min-height: 3.25rem;
 }
 
-.modal-marcas-caso-cuerpo .form-marca-caso-modal .btn-crm-principal {
-  justify-self: start;
-  margin-top: 2px;
+.modal-marcas-caso-form-acciones .btn-crm-principal {
+  flex-shrink: 0;
+  min-width: 0;
+  width: auto;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 8px;
   font-size: 13px;
+  font-weight: 600;
+}
+
+.marco-admin .modal-marcas-caso .modal-marcas-caso-form-acciones .btn-crm-principal {
+  min-width: 0;
 }
 
 @media (min-width: 480px) {
@@ -1290,6 +1389,104 @@
 .vista-detalle-caso .ficha-caso-servicio {
   display: grid;
   gap: 4px;
+}
+
+.vista-detalle-caso .ficha-caso-servicio-par {
+  display: grid;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: 0 20px;
+  align-items: stretch;
+  margin-top: 4px;
+}
+
+.vista-detalle-caso .ficha-caso-servicio-par .ficha-crm-seccion-fija {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 100%;
+}
+
+.marco-admin .vista-detalle-caso .ficha-crm-seccion-cab--fija {
+  cursor: default;
+}
+
+.vista-detalle-caso .ficha-crm-seccion-cuerpo--centrado {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  min-height: 8rem;
+}
+
+.vista-detalle-caso .ficha-crm-seccion-cuerpo--centrado .ficha-crm-seccion-nota {
+  margin: 0;
+  max-width: 14rem;
+}
+
+.vista-detalle-caso .ficha-crm-seccion-reclamacion .ficha-caso-lista li {
+  text-align: justify;
+  text-justify: inter-word;
+}
+
+.vista-detalle-caso .ficha-crm-seccion-reclamacion .ficha-caso-lista .ficha-crm-caso-meta {
+  display: block;
+  margin-top: 6px;
+  text-align: right;
+}
+
+.vista-detalle-caso .ficha-caso-reclamacion {
+  display: grid;
+  gap: 6px;
+  padding: 8px 0 12px;
+}
+
+.vista-detalle-caso .ficha-caso-reclamacion-cab {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vista-detalle-caso .ficha-caso-reclamacion-estado {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--hub-muted, var(--texto-suave));
+}
+
+.vista-detalle-caso .ficha-caso-reclamacion-estado.es-abierta {
+  color: var(--hub-warn, #b45309);
+}
+
+.vista-detalle-caso .ficha-caso-reclamacion-texto {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: justify;
+  text-justify: inter-word;
+}
+
+.vista-detalle-caso .ficha-caso-servicio-par .ficha-crm-seccion {
+  min-width: 0;
+}
+
+.vista-detalle-caso .ficha-caso-servicio-par .ficha-crm-seccion + .ficha-crm-seccion {
+  border-left: 1px solid var(--hub-line, var(--borde));
+  padding-left: 20px;
+  margin-left: -1px;
+}
+
+@media (max-width: 720px) {
+  .vista-detalle-caso .ficha-caso-servicio-par {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+
+  .vista-detalle-caso .ficha-caso-servicio-par .ficha-crm-seccion + .ficha-crm-seccion {
+    border-left: 0;
+    padding-left: 0;
+    margin-left: 0;
+  }
 }
 
 .vista-detalle-caso .ficha-caso-servicio > .ficha-crm-tabla-wrap {
@@ -1335,4 +1532,217 @@
 
 .vista-detalle-caso .ficha-caso-servicio .form-detalle-caso {
   margin-top: 10px;
+}
+
+.vista-detalle-caso .ficha-caso-servicio .form-cerrar-reclamacion.form-expediente {
+  margin-top: 12px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.vista-detalle-caso .form-cerrar-reclamacion-panel {
+  display: grid;
+  gap: 0;
+  margin-top: 4px;
+  padding: 12px 0 0;
+  border: 0;
+  border-top: 1px solid var(--hub-line, var(--borde));
+  border-radius: 0;
+  background: none;
+}
+
+.vista-detalle-caso .form-cerrar-reclamacion fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  display: block;
+  gap: 0;
+}
+
+.vista-detalle-caso .form-cerrar-reclamacion-desenlace {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.vista-detalle-caso .form-cerrar-reclamacion-desenlace legend {
+  margin: 0;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--hub-muted, var(--texto-suave));
+}
+
+.vista-detalle-caso .form-cerrar-reclamacion-segmentado {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+
+.vista-detalle-caso .form-cerrar-reclamacion-segmentado label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--hub-line, var(--borde));
+  border-radius: 8px;
+  background: var(--hub-surface, var(--superficie));
+  color: var(--hub-ink, var(--texto));
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.25;
+  width: 100%;
+  min-width: 0;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.vista-detalle-caso .form-cerrar-reclamacion-segmentado label:has(input:checked) {
+  border-color: var(--hub-accent, var(--cerulean));
+  background: var(--hub-accent-soft, #e4eef6);
+  color: var(--hub-accent-ink, #1f4b70);
+  font-weight: 600;
+}
+
+.vista-detalle-caso .form-cerrar-reclamacion-segmentado label:has(input:focus-visible) {
+  outline: 2px solid var(--hub-accent-soft, #e4eef6);
+  outline-offset: 2px;
+}
+
+.vista-detalle-caso .form-cerrar-reclamacion-segmentado input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.vista-detalle-caso .form-cerrar-reclamacion-marca {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hub-line, var(--borde));
+}
+
+.vista-detalle-caso .form-cerrar-reclamacion-marca .campo-crm {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--hub-muted, var(--texto-suave));
+}
+
+.vista-detalle-caso .form-cerrar-reclamacion-marca .campo-crm select,
+.vista-detalle-caso .form-cerrar-reclamacion-marca .campo-crm textarea {
+  width: 100%;
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--hub-line, var(--borde));
+  border-radius: 6px;
+  background: var(--hub-surface, var(--superficie));
+  color: var(--hub-ink, var(--texto));
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.vista-detalle-caso .form-cerrar-reclamacion-acciones {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hub-line, var(--borde));
+}
+
+.vista-detalle-caso .form-cerrar-reclamacion-feedback {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 12px;
+}
+
+.marco-admin .vista-detalle-caso .form-cerrar-reclamacion-acciones .btn-crm-principal {
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  justify-content: center;
+}
+
+.marco-admin .vista-detalle-caso .ficha-caso-servicio .ficha-crm-seccion-reclamacion {
+  margin-top: 10px;
+}
+
+.marco-admin .vista-detalle-caso .ficha-caso-servicio-par .ficha-crm-seccion-reclamacion {
+  margin-top: 0;
+}
+
+.marco-admin .vista-detalle-caso .ficha-crm-seccion-cab--con-estado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.marco-admin .vista-detalle-caso .ficha-crm-seccion-reclamacion--abierta .ficha-crm-seccion-cab-titulo {
+  color: var(--hub-warn, #b45309);
+  font-weight: 700;
+}
+
+.vista-detalle-caso .ficha-caso-reclamacion-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+}
+
+.vista-detalle-caso .ficha-caso-reclamacion-nav-pos {
+  min-width: 2.4rem;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--hub-muted, var(--texto-suave));
+  font-variant-numeric: tabular-nums;
+}
+
+.vista-detalle-caso .ficha-caso-reclamacion-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--hub-ink, var(--texto));
+  cursor: pointer;
+}
+
+.vista-detalle-caso .ficha-caso-reclamacion-nav-btn:hover {
+  background: var(--hub-raised, #eef3f7);
+}
+
+.vista-detalle-caso .ficha-caso-reclamacion-nav-btn svg {
+  width: 16px;
+  height: 16px;
 }
