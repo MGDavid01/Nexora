@@ -2,6 +2,7 @@ import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Building2Icon, ShieldIcon, StoreIcon, UserRoundIcon, XIcon } from "lucide-react";
 import {
   api,
+  CATEGORIAS_SERVICIO,
   registrarAdministrador,
   registrarEmpresaAdmin,
   registrarNegocioAdmin,
@@ -9,6 +10,7 @@ import {
 import { digitos, texto, validarAlta } from "../validarAlta";
 import { ubicacionDe } from "./FormularioRegistro";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -20,6 +22,14 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "cn";
 
@@ -462,20 +472,68 @@ function Seccion({ visible, children }: { visible: boolean; children: ReactNode 
 }
 
 function CamposPerfilProveedor() {
+  const [categorias, setCategorias] = useState<string[]>([]);
+  const disponibles = CATEGORIAS_SERVICIO.filter((nombre) => !categorias.includes(nombre));
+
+  function agregarCategoria(nombre: string) {
+    setCategorias((prev) => (prev.includes(nombre) ? prev : [...prev, nombre]));
+  }
+
+  function quitarCategoria(nombre: string) {
+    setCategorias((prev) => prev.filter((item) => item !== nombre));
+  }
+
   return (
     <FieldGroup>
       <Field>
-        <FieldLabel htmlFor="alta-razon">Nombre comercial o razón social</FieldLabel>
+        <FieldLabel htmlFor="alta-razon">Nombre comercial</FieldLabel>
         <Input id="alta-razon" name="nombre_comercial" autoComplete="off" />
       </Field>
       <Field>
-        <FieldLabel htmlFor="alta-descripcion">Descripción de servicios</FieldLabel>
+        <FieldLabel htmlFor="alta-descripcion">Descripción de la empresa</FieldLabel>
         <Textarea id="alta-descripcion" name="descripcion" rows={3} />
       </Field>
       <Field>
         <FieldLabel htmlFor="alta-categorias">Categorías</FieldLabel>
-        <Input id="alta-categorias" name="categorias" placeholder="Redes, mantenimiento" autoComplete="off" />
-        <FieldDescription>Separa con comas. Hace falta al menos una.</FieldDescription>
+        {categorias.map((nombre) => (
+          <input key={nombre} type="hidden" name="categorias" value={nombre} />
+        ))}
+        {disponibles.length > 0 ? (
+          <Select key={categorias.join("|")} onValueChange={agregarCategoria}>
+            <SelectTrigger id="alta-categorias" className="w-full">
+              <SelectValue placeholder="Elige una categoría" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                {disponibles.map((nombre) => (
+                  <SelectItem key={nombre} value={nombre}>
+                    {nombre}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        ) : (
+          <p className="text-sm text-muted-foreground">Ya están las categorías disponibles.</p>
+        )}
+        {categorias.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {categorias.map((nombre) => (
+              <Badge key={nombre} variant="secondary" className="h-7 gap-1 pr-1">
+                {nombre}
+                <button
+                  type="button"
+                  className="rounded-full p-0.5 hover:bg-muted"
+                  onClick={() => quitarCategoria(nombre)}
+                  aria-label={`Quitar ${nombre}`}
+                >
+                  <XIcon className="size-3" />
+                </button>
+              </Badge>
+            ))}
+          </div>
+        ) : null}
+        <FieldDescription>Elige al menos una. Puedes añadir más.</FieldDescription>
       </Field>
     </FieldGroup>
   );
@@ -573,6 +631,19 @@ function CamposUbicacionAlta() {
   );
 }
 
+function categoriasDe(formulario: FormData): string[] {
+  const permitidas = new Set<string>(CATEGORIAS_SERVICIO);
+  const vistas = new Set<string>();
+  const limpias: string[] = [];
+  for (const valor of formulario.getAll("categorias")) {
+    const nombre = String(valor ?? "").trim();
+    if (!nombre || !permitidas.has(nombre) || vistas.has(nombre)) continue;
+    vistas.add(nombre);
+    limpias.push(nombre);
+  }
+  return limpias;
+}
+
 function validarPasoAlta(
   pasoId: string,
   formulario: FormData,
@@ -584,11 +655,8 @@ function validarPasoAlta(
   }
   if (pasoId === "perfil") {
     if (!texto(formulario.get("nombre_comercial"))) return "El nombre comercial es obligatorio";
-    if (!texto(formulario.get("descripcion"))) return "La descripción de servicios es obligatoria";
-    const categorias = String(formulario.get("categorias") ?? "")
-      .split(",")
-      .map((c) => c.trim())
-      .filter(Boolean);
+    if (!texto(formulario.get("descripcion"))) return "La descripción de la empresa es obligatoria";
+    const categorias = categoriasDe(formulario);
     if (categorias.length === 0) return "Indica al menos una categoría";
     return null;
   }
@@ -668,10 +736,7 @@ async function enviarAlta(
     tipo: "empresa",
     nombre_comercial: texto(formulario.get("nombre_comercial")),
     descripcion: texto(formulario.get("descripcion")),
-    categorias: String(formulario.get("categorias") ?? "")
-      .split(",")
-      .map((c) => c.trim())
-      .filter(Boolean),
+    categorias: categoriasDe(formulario),
     tipo_cuenta: formaProveedor,
   };
   const fallo = validarAlta(datosProveedor, "proveedor");

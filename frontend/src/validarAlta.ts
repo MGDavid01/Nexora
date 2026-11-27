@@ -34,7 +34,7 @@ function validarProveedor(datos: Record<string, unknown>): string | null {
   const tipo = texto(datos.tipo);
   if (tipo !== "persona" && tipo !== "empresa") return "El tipo de proveedor no es válido";
   if (!texto(datos.nombre_comercial)) return "El nombre comercial es obligatorio";
-  if (!texto(datos.descripcion)) return "La descripción de servicios es obligatoria";
+  if (!texto(datos.descripcion)) return "La descripción de la empresa es obligatoria";
   const categorias = Array.isArray(datos.categorias) ? datos.categorias.map(texto).filter(Boolean) : [];
   if (categorias.length === 0) return "Indica al menos una categoría";
   return null;

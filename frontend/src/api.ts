@@ -736,6 +736,15 @@ export type CalificacionIn = {
   comentario?: string | null;
 };
 
+/** Categorías de servicio que el proveedor declara atender (mismo listado que el seed). */
+export const CATEGORIAS_SERVICIO = [
+  "Soporte técnico",
+  "Redes",
+  "Software",
+  "Hardware",
+  "Ciberseguridad",
+] as const;
+
 export const CATEGORIAS_RECLAMACION: { valor: string; etiqueta: string }[] = [
   { valor: "sin_iniciar", etiqueta: "El servicio no se inició" },
   { valor: "informe_pendiente", etiqueta: "Informe pendiente" },
