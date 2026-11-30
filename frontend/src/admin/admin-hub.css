@@ -933,9 +933,10 @@
   cursor: pointer;
 }
 
-.marco-admin .vista-usuario-detalle .ficha-crm-seccion-cab span:first-child {
+.marco-admin .vista-usuario-detalle button.ficha-crm-seccion-cab > span:first-child {
   color: var(--hub-faint);
   width: 12px;
+  flex: none;
 }
 
 .marco-admin .vista-usuario-detalle .ficha-crm-seccion-cuerpo {

@@ -1,13 +1,15 @@
 import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ChevronLeftIcon, ChevronRightIcon, FlagIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, FlagIcon, UserRoundIcon } from "lucide-react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { cn } from "cn";
 import { useAdminTopbarContexto } from "../admin/AdminTopbar";
 import {
+  listarUsuariosAdmin,
   obtenerTrabajoAdmin,
   type CotizacionTrabajo,
   type ExpedienteTrabajo,
+  type UsuarioLista,
 } from "../api";
 import { dineroMxn, esPendienteInforme, tituloEstado, tituloTipoInforme } from "../utilidades/formato";
 import {
@@ -21,6 +23,7 @@ import { tonoEstadoServicio } from "./flujo/servicio-ui";
 import { MapaCaso } from "./MapaCaso";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Dialog,
   DialogContent,
@@ -104,6 +107,24 @@ function cotizacionesOrdenadas(lista: CotizacionTrabajo[]): CotizacionTrabajo[] 
     if (b.estado === "aceptada" && a.estado !== "aceptada") return 1;
     return (b.creado_en ?? "").localeCompare(a.creado_en ?? "");
   });
+}
+
+function cuentaIdDePerfil(
+  cuentas: UsuarioLista[],
+  perfilId: string,
+  lado: "cliente" | "proveedor",
+): string | null {
+  const candidatos = cuentas.filter((cuenta) =>
+    lado === "cliente" ? cuenta.perfil_cliente_id === perfilId : cuenta.perfil_proveedor_id === perfilId,
+  );
+  if (candidatos.length === 0) return null;
+  if (lado === "proveedor") {
+    const principal = candidatos.find(
+      (cuenta) => cuenta.funcion === "administrativo" || cuenta.funcion === "administrativo_campo",
+    );
+    return (principal ?? candidatos[0]).id;
+  }
+  return candidatos[0].id;
 }
 
 function textoAlcance(expediente: ExpedienteTrabajo): string {
@@ -219,6 +240,26 @@ function FichaCaso({
   const direccionMapa = ubicacion.length > 0 ? ubicacion.join(", ") : "Sin ubicación registrada";
   const [marcaAbierta, setMarcaAbierta] = useState(false);
   const [mapaAbierto, setMapaAbierto] = useState(false);
+  const [cuentas, setCuentas] = useState<UsuarioLista[]>([]);
+
+  useEffect(() => {
+    let activo = true;
+    listarUsuariosAdmin()
+      .then((lista) => {
+        if (activo) setCuentas(lista);
+      })
+      .catch(() => {
+        if (activo) setCuentas([]);
+      });
+    return () => {
+      activo = false;
+    };
+  }, []);
+
+  const cuentaClienteId = useMemo(
+    () => cuentaIdDePerfil(cuentas, solicitud.perfil_cliente_id, "cliente"),
+    [cuentas, solicitud.perfil_cliente_id],
+  );
 
   return (
     <div className="ficha-crm ficha-crm-sin-der">
@@ -231,7 +272,10 @@ function FichaCaso({
               semilla={solicitud.perfil_cliente_id}
               className="ficha-crm-avatar"
             />
-            <p className="ficha-crm-identidad-nombre">{solicitud.cliente}</p>
+            <div className="ficha-crm-identidad-nombre-fila">
+              <p className="ficha-crm-identidad-nombre">{solicitud.cliente}</p>
+              <EnlaceFichaPerfil cuentaId={cuentaClienteId} etiqueta={solicitud.cliente} />
+            </div>
           </div>
           <h2>{solicitud.titulo}</h2>
           <p className="ficha-crm-identidad-sub">
@@ -267,28 +311,32 @@ function FichaCaso({
         </SeccionColapsable>
 
         <SeccionColapsable titulo="Datos" abierta>
-          <dl className="props-crm">
-            <dt>Estado</dt>
-            <dd>{etiquetaEstado(solicitud.estado)}</dd>
-            <dt>Publicada</dt>
-            <dd>{formatearFechaHora(solicitud.creado_en)}</dd>
-            <dt>Reclamación</dt>
-            <dd>
-              {reclTexto === "—" ? (
-                reclTexto
-              ) : (
-                <span className={cn("pastilla", reclTexto === "Abierta" && "pastilla-bloqueada")}>{reclTexto}</span>
-              )}
-            </dd>
-            <dt>Alcance</dt>
-            <dd>{textoAlcance(expediente)}</dd>
-            {solicitud.datos_cerrados ? (
-              <>
-                <dt>Edición</dt>
-                <dd>Cerrada</dd>
-              </>
-            ) : null}
-          </dl>
+          <table className="ficha-caso-datos-tabla">
+            <tbody>
+              <tr>
+                <th scope="row">Estado</th>
+                <td>{etiquetaEstado(solicitud.estado)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Publicada</th>
+                <td>{formatearFecha(solicitud.creado_en)}</td>
+              </tr>
+              <tr>
+                <th scope="row">Reclamación</th>
+                <td>{reclTexto}</td>
+              </tr>
+              <tr>
+                <th scope="row">Alcance</th>
+                <td>{textoAlcance(expediente)}</td>
+              </tr>
+              {solicitud.datos_cerrados ? (
+                <tr>
+                  <th scope="row">Edición</th>
+                  <td>Cerrada</td>
+                </tr>
+              ) : null}
+            </tbody>
+          </table>
         </SeccionColapsable>
         </BarraScroll>
       </aside>
@@ -322,6 +370,7 @@ function FichaCaso({
           {pestania === "servicio" ? (
             <PestaniaServicio
               expediente={expediente}
+              cuentas={cuentas}
               reclamacionAbierta={reclamacionAbierta}
               onActualizado={onActualizado}
               onAbrirMarcas={() => setMarcaAbierta(true)}
@@ -691,10 +740,12 @@ function ModalCotizacion({
 
 function PestaniaServicio({
   expediente,
+  cuentas,
   onActualizado,
   onAbrirMarcas,
 }: {
   expediente: ExpedienteTrabajo;
+  cuentas: UsuarioLista[];
   reclamacionAbierta?: ExpedienteTrabajo["reclamaciones"][number] | null;
   onActualizado: (siguiente: ExpedienteTrabajo) => void;
   onAbrirMarcas: () => void;
@@ -704,6 +755,10 @@ function PestaniaServicio({
   const calCliente = servicio?.calificaciones.find((c) => c.lado === "cliente");
   const calProveedor = servicio?.calificaciones.find((c) => c.lado === "proveedor");
   const nMarcas = expediente.marcas.length;
+  const cuentaProveedorId = useMemo(
+    () => (servicio ? cuentaIdDePerfil(cuentas, servicio.perfil_proveedor_id, "proveedor") : null),
+    [cuentas, servicio],
+  );
 
   if (!servicio) {
     return (
@@ -729,15 +784,34 @@ function PestaniaServicio({
 
   return (
     <div className="ficha-crm-tabla-wrap ficha-caso-doc ficha-caso-servicio">
-      <div className="ficha-caso-proveedor">
-        <AvatarCaso nombre={servicio.proveedor} semilla={servicio.perfil_proveedor_id} />
-        <div className="ficha-caso-proveedor-cuerpo">
-          <strong>{servicio.proveedor}</strong>
-          <span className="ficha-crm-caso-meta ficha-caso-proveedor-meta">
-            <Pastilla tono={tonoEstadoServicio(servicio.estado)}>{etiquetaEstado(servicio.estado)}</Pastilla>
-            <span>{servicio.tecnico ? `Técnico: ${servicio.tecnico}` : "Sin técnico asignado"}</span>
-          </span>
+      <div className="ficha-caso-servicio-hechos">
+        <div className="ficha-caso-proveedor">
+          <AvatarCaso nombre={servicio.proveedor} semilla={servicio.perfil_proveedor_id} />
+          <div className="ficha-caso-proveedor-cuerpo">
+            <div className="ficha-caso-proveedor-nombre">
+              <strong>{servicio.proveedor}</strong>
+              <EnlaceFichaPerfil cuentaId={cuentaProveedorId} etiqueta={servicio.proveedor} />
+            </div>
+            <span className="ficha-crm-caso-meta ficha-caso-proveedor-meta">
+              <Pastilla tono={tonoEstadoServicio(servicio.estado)}>{etiquetaEstado(servicio.estado)}</Pastilla>
+              <span>{servicio.tecnico ? `Técnico: ${servicio.tecnico}` : "Sin técnico asignado"}</span>
+            </span>
+          </div>
         </div>
+        <dl className="ficha-caso-servicio-props">
+          <div className="ficha-caso-servicio-prop">
+            <dt>Etapa</dt>
+            <dd>{etiquetaEstado(servicio.estado)}</dd>
+          </div>
+          <div className="ficha-caso-servicio-prop">
+            <dt>Inicio</dt>
+            <dd>{formatearFecha(servicio.creado_en)}</dd>
+          </div>
+          <div className="ficha-caso-servicio-prop">
+            <dt>Costo</dt>
+            <dd>{cotizacionAceptada ? dineroMxn(cotizacionAceptada.costo_mxn) : "—"}</dd>
+          </div>
+        </dl>
         <Button
           type="button"
           variant="outline"
@@ -750,16 +824,12 @@ function PestaniaServicio({
           Sanción
         </Button>
       </div>
-      <dl className="props-crm">
-        <dt>Estado</dt>
-        <dd>{etiquetaEstado(servicio.estado)}</dd>
-        <dt>Inicio</dt>
-        <dd>{formatearFechaHora(servicio.creado_en)}</dd>
-        <dt>Costo</dt>
-        <dd>{cotizacionAceptada ? dineroMxn(cotizacionAceptada.costo_mxn) : "—"}</dd>
-      </dl>
 
-      <SeccionColapsable titulo="Informe" abierta>
+      <SeccionColapsable
+        titulo="Informe"
+        colapsable={false}
+        cuerpoClassName={!servicio.informe ? "ficha-crm-seccion-cuerpo--centrado" : undefined}
+      >
         {servicio.informe ? (
           <>
             <p className="ficha-crm-caso-meta">
@@ -831,7 +901,7 @@ function BloqueReclamaciones({
     });
   }
 
-  const extra =
+  const navegacion =
     n > 1 ? (
       <div className="ficha-caso-reclamacion-nav" role="group" aria-label="Reclamaciones del caso">
         <button
@@ -856,6 +926,18 @@ function BloqueReclamaciones({
       </div>
     ) : null;
 
+  const extra =
+    actual || navegacion ? (
+      <div className="ficha-crm-seccion-cab-extra">
+        {actual ? (
+          <span className={cn("ficha-caso-reclamacion-estado", actual.estado === "abierta" && "es-abierta")}>
+            {actual.estado === "abierta" ? "Abierta" : "Cerrada"}
+          </span>
+        ) : null}
+        {navegacion}
+      </div>
+    ) : null;
+
   return (
     <SeccionColapsable
       titulo="Reclamación"
@@ -873,17 +955,16 @@ function BloqueReclamaciones({
             <span className={cn("pastilla", actual.lado === "cliente" ? "pastilla-acento" : "pastilla")}>
               {actual.lado === "cliente" ? "Cliente" : "Proveedor"}
             </span>
-            <span className={cn("ficha-caso-reclamacion-estado", actual.estado === "abierta" && "es-abierta")}>
-              {actual.estado === "abierta" ? "Abierta" : "Cerrada"}
-            </span>
+            {actual.reclamante ? (
+              <span className="ficha-caso-reclamacion-reclamante">{actual.reclamante}</span>
+            ) : null}
           </div>
           <p className="ficha-caso-reclamacion-texto">
             {actual.categoria_etiqueta}: {actual.motivo}
           </p>
-          <span className="ficha-crm-caso-meta">
-            {actual.reclamante ? `${actual.reclamante} · ` : ""}
-            {formatearFechaHora(actual.creada_en)}
-          </span>
+          <div className="ficha-caso-reclamacion-fecha">
+            <time dateTime={actual.creada_en ?? undefined}>{formatearFechaHora(actual.creada_en)}</time>
+          </div>
           {actual.estado === "abierta" ? (
             <FormCerrarReclamacion
               solicitudId={expediente.solicitud.id}
@@ -952,6 +1033,29 @@ function tonoCotizacion(estado: string): TonoPastilla {
   if (k === "rechazada" || k === "vencida") return "negativa";
   if (k === "enviada") return "acento";
   return "neutra";
+}
+
+function EnlaceFichaPerfil({ cuentaId, etiqueta }: { cuentaId: string | null; etiqueta: string }) {
+  if (!cuentaId) return null;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          className="btn-ficha-perfil"
+          aria-label={`Ver ficha de ${etiqueta}`}
+          asChild
+        >
+          <Link to={`/admin/usuarios/${cuentaId}`}>
+            <UserRoundIcon className="size-4" />
+          </Link>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">Ver ficha</TooltipContent>
+    </Tooltip>
+  );
 }
 
 function AvatarCaso({
