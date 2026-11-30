@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { MapPinIcon, UserPlusIcon } from "lucide-react";
+import { UserPlusIcon } from "lucide-react";
 import {
   altaUsuarioEmpresa,
   bajaUsuarioEmpresa,
@@ -12,6 +12,7 @@ import {
 import { useSesion } from "../../sesion";
 import { digitos, texto } from "../../validarAlta";
 import {
+  AccionesFila,
   AvisoLista,
   BarraLista,
   BotonTexto,
@@ -77,6 +78,7 @@ export function EquipoProveedor() {
   const [funcion, setFuncion] = useState<FiltroFuncion>("todas");
   const [altaAbierta, setAltaAbierta] = useState(false);
   const [bajaDe, setBajaDe] = useState<EmpresaUsuario | null>(null);
+  const [detalleDe, setDetalleDe] = useState<EmpresaUsuario | null>(null);
   const orden = useOrden<ColEquipo>("usuario", "asc");
 
   const recargar = useCallback(async () => {
@@ -206,11 +208,14 @@ export function EquipoProveedor() {
                   <Pastilla tono={tonoFuncion(u.funcion)}>{etiquetaFuncion(u.funcion)}</Pastilla>
                 </td>
                 <td>
-                  {!u.primera && !u.baja_procesada && u.id !== usuario.id ? (
-                    <BotonTexto peligro onClick={() => setBajaDe(u)}>
-                      Dar de baja
-                    </BotonTexto>
-                  ) : null}
+                  <AccionesFila>
+                    <BotonTexto onClick={() => setDetalleDe(u)}>Detalles</BotonTexto>
+                    {!u.primera && !u.baja_procesada && u.id !== usuario.id ? (
+                      <BotonTexto peligro onClick={() => setBajaDe(u)}>
+                        Dar de baja
+                      </BotonTexto>
+                    ) : null}
+                  </AccionesFila>
                 </td>
               </FilaLista>
             ))}
@@ -240,6 +245,20 @@ export function EquipoProveedor() {
             setError("");
             await recargar();
           }}
+        />
+      ) : null}
+      {detalleDe ? (
+        <DialogDetalleEquipo
+          usuario={detalleDe}
+          onCerrar={() => setDetalleDe(null)}
+          onBaja={
+            !detalleDe.primera && !detalleDe.baja_procesada && detalleDe.id !== usuario.id
+              ? () => {
+                  setBajaDe(detalleDe);
+                  setDetalleDe(null);
+                }
+              : undefined
+          }
         />
       ) : null}
     </VistaLista>
@@ -502,68 +521,81 @@ function DialogBajaEquipo({
   );
 }
 
-export function MapaProveedor() {
-  const [enlace, setEnlace] = useState("");
-
+function DialogDetalleEquipo({
+  usuario,
+  onCerrar,
+  onBaja,
+}: {
+  usuario: EmpresaUsuario;
+  onCerrar: () => void;
+  onBaja?: () => void;
+}) {
   return (
-    <VistaLista
-      titulo="Mapa del perfil"
-      descripcion="Abre la ubicación del perfil en OpenStreetMap (D8 expone geocódigo en admin)."
-    >
-      <CuerpoLista>
-        <form
-          onSubmit={(e: FormEvent<HTMLFormElement>) => {
-            e.preventDefault();
-            const fd = new FormData(e.currentTarget);
-            const q = [
-              texto(fd.get("calle_numero")),
-              texto(fd.get("colonia")),
-              texto(fd.get("ciudad")),
-              texto(fd.get("estado")),
-              digitos(fd.get("codigo_postal")),
-            ].join(", ");
-            setEnlace(`https://www.openstreetmap.org/search?query=${encodeURIComponent(q)}`);
-          }}
-        >
-          <FieldGroup>
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Field>
-                <FieldLabel htmlFor="mapa-calle">Calle y número</FieldLabel>
-                <Input id="mapa-calle" name="calle_numero" required autoComplete="off" />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="mapa-colonia">Colonia</FieldLabel>
-                <Input id="mapa-colonia" name="colonia" required autoComplete="off" />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="mapa-ciudad">Ciudad</FieldLabel>
-                <Input id="mapa-ciudad" name="ciudad" required autoComplete="off" />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="mapa-estado">Estado</FieldLabel>
-                <Input id="mapa-estado" name="estado" required autoComplete="off" />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="mapa-cp">C.P.</FieldLabel>
-                <Input id="mapa-cp" name="codigo_postal" required pattern="\d{5}" inputMode="numeric" maxLength={5} />
-              </Field>
-            </div>
-            <Button type="submit" className="w-fit">
-              <MapPinIcon data-icon="inline-start" />
-              Buscar en mapa
+    <Dialog open onOpenChange={(siguiente) => (!siguiente ? onCerrar() : undefined)}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle style={{ fontFamily: "var(--fuente-cuerpo)" }} className="text-base font-semibold">
+            {usuario.nombre}
+          </DialogTitle>
+          <DialogDescription>{usuario.correo}</DialogDescription>
+        </DialogHeader>
+        <dl className="pv-detalle-equipo">
+          <div>
+            <dt>Nombre</dt>
+            <dd>{usuario.nombre}</dd>
+          </div>
+          <div>
+            <dt>Correo</dt>
+            <dd>{usuario.correo}</dd>
+          </div>
+          <div>
+            <dt>Teléfono</dt>
+            <dd>{telefonoLegible(usuario.telefono)}</dd>
+          </div>
+          <div>
+            <dt>Función</dt>
+            <dd>{etiquetaFuncion(usuario.funcion)}</dd>
+          </div>
+          <div>
+            <dt>Tipo de cuenta</dt>
+            <dd>{etiquetaTipoCuenta(usuario.tipo_cuenta)}</dd>
+          </div>
+          <div>
+            <dt>Primera cuenta</dt>
+            <dd>{usuario.primera ? "Sí" : "No"}</dd>
+          </div>
+          <div>
+            <dt>Estado</dt>
+            <dd>{usuario.baja_procesada ? "Baja procesada" : "Activo"}</dd>
+          </div>
+        </dl>
+        <DialogFooter>
+          {onBaja ? (
+            <Button type="button" variant="destructive" onClick={onBaja}>
+              Dar de baja
             </Button>
-          </FieldGroup>
-        </form>
-        {enlace ? (
-          <AvisoLista tono="ok">
-            <a href={enlace} target="_blank" rel="noreferrer">
-              Ver en OpenStreetMap
-            </a>
-          </AvisoLista>
-        ) : null}
-      </CuerpoLista>
-    </VistaLista>
+          ) : null}
+          <Button type="button" variant="outline" onClick={onCerrar}>
+            Cerrar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
+}
+
+function telefonoLegible(valor: string): string {
+  const limpio = digitos(valor).slice(0, 10);
+  if (limpio.length !== 10) return valor || "—";
+  return `${limpio.slice(0, 3)} ${limpio.slice(3, 6)} ${limpio.slice(6)}`;
+}
+
+function etiquetaTipoCuenta(tipo: EmpresaUsuario["tipo_cuenta"]): string {
+  if (tipo === "empresa") return "Empresa";
+  if (tipo === "negocio") return "Negocio";
+  if (tipo === "proveedor") return "Proveedor";
+  if (tipo === "cliente") return "Cliente";
+  return "Administrador";
 }
 
 export function ReportesProveedor() {

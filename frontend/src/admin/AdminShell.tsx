@@ -136,7 +136,6 @@ function tituloBarra(pathname: string): string {
   if (pathname.startsWith("/proveedor/historial/")) return "Servicio";
   if (pathname.startsWith("/proveedor/historial")) return "Historial";
   if (pathname.startsWith("/proveedor/equipo")) return "Equipo";
-  if (pathname.startsWith("/proveedor/mapa")) return "Mapa";
   if (pathname.startsWith("/proveedor/reportes")) return "Reportes";
   if (pathname.startsWith("/proveedor/captura")) return "Captura";
   if (pathname.startsWith("/admin/trabajos/")) return "Expediente";

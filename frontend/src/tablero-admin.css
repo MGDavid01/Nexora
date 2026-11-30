@@ -992,6 +992,21 @@
   padding: 0.55rem 0.85rem;
 }
 
+/* Tonos de Ariel en gráficas de inicio: el tablero admin de David
+   dejó .mini-stat plano (sin recuadro ni border-left). El borde de color
+   solo aplica en .rol-graficas para no romper esa franja. */
+.rol-graficas .mini-stat {
+  border-left: 3px solid var(--dash-neutro);
+}
+
+.rol-graficas .mini-stat[data-tono="info"] { border-left-color: var(--dash-info); }
+.rol-graficas .mini-stat[data-tono="ok"] { border-left-color: var(--dash-ok); }
+.rol-graficas .mini-stat[data-tono="medio"] { border-left-color: var(--dash-medio); }
+.rol-graficas .mini-stat[data-tono="alto"] { border-left-color: var(--dash-alto); }
+.rol-graficas .mini-stat[data-tono="critico"] { border-left-color: var(--dash-critico); }
+.rol-graficas .mini-stat[data-tono="acento"] { border-left-color: var(--dash-acento); }
+.rol-graficas .mini-stat[data-tono="neutro"] { border-left-color: var(--dash-neutro); }
+
 .mini-stat span {
   color: var(--dash-suave);
   font-size: 0.66rem;

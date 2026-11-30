@@ -10,6 +10,7 @@ import { DetalleTrabajoAdmin } from "./paginas/DetalleTrabajoAdmin";
 import { UsuariosAdmin } from "./paginas/UsuariosAdmin";
 import { DetalleUsuarioAdmin } from "./paginas/DetalleUsuarioAdmin";
 import { SolicitudesCliente } from "./paginas/cliente/SolicitudesCliente";
+import { DetalleSolicitudCliente } from "./paginas/cliente/DetalleSolicitudCliente";
 import {
   EquiposCliente,
   HistorialCliente,
@@ -21,7 +22,6 @@ import { HistorialProveedor, ServiciosProveedor } from "./paginas/proveedor/Serv
 import {
   CapturaCampo,
   EquipoProveedor,
-  MapaProveedor,
   ReportesProveedor,
 } from "./paginas/proveedor/EmpresaPerfil";
 import {
@@ -40,6 +40,7 @@ export function App() {
         <Route path="/inicio" element={<Inicio />} />
 
         <Route path="/cliente/solicitudes" element={<SoloLugar lugares={["cliente"]}><SolicitudesCliente /></SoloLugar>} />
+        <Route path="/cliente/solicitudes/:solicitudId" element={<SoloLugar lugares={["cliente"]}><DetalleSolicitudCliente /></SoloLugar>} />
         <Route path="/cliente/servicios" element={<SoloLugar lugares={["cliente"]}><ServiciosCliente /></SoloLugar>} />
         <Route path="/cliente/servicios/:servicioId" element={<SoloLugar lugares={["cliente"]}><ServiciosCliente /></SoloLugar>} />
         <Route path="/cliente/historial" element={<SoloLugar lugares={["cliente"]}><HistorialCliente /></SoloLugar>} />
@@ -53,7 +54,7 @@ export function App() {
         <Route path="/proveedor/historial" element={<SoloLugar lugares={["administrativo"]}><HistorialProveedor /></SoloLugar>} />
         <Route path="/proveedor/historial/:servicioId" element={<SoloLugar lugares={["administrativo"]}><HistorialProveedor /></SoloLugar>} />
         <Route path="/proveedor/equipo" element={<SoloLugar lugares={["administrativo"]}><EquipoProveedor /></SoloLugar>} />
-        <Route path="/proveedor/mapa" element={<SoloLugar lugares={["administrativo"]}><MapaProveedor /></SoloLugar>} />
+        <Route path="/proveedor/mapa" element={<Navigate to="/proveedor/solicitudes" replace />} />
         <Route path="/proveedor/reportes" element={<SoloLugar lugares={["administrativo"]}><ReportesProveedor /></SoloLugar>} />
         <Route path="/proveedor/captura" element={<SoloLugar lugares={["tecnico"]}><CapturaCampo /></SoloLugar>} />
 

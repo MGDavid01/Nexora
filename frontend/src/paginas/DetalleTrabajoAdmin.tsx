@@ -16,6 +16,10 @@ import {
   type FeedbackMarcaCasoModal,
 } from "../trabajos-expediente-formularios";
 import { BarraScroll } from "../components/BarraScroll";
+import { Pastilla, type TonoPastilla } from "../vista-lista/VistaLista";
+import { tonoEstadoServicio } from "./flujo/servicio-ui";
+import { MapaCaso } from "./MapaCaso";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -25,6 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { hueDeId, iniciales } from "./usuarios-tabla";
 import "../detalle-trabajo-admin.css";
 import "../usuarios-v2.css";
@@ -101,13 +106,6 @@ function cotizacionesOrdenadas(lista: CotizacionTrabajo[]): CotizacionTrabajo[] 
   });
 }
 
-function clasePastillaCotizacion(estado: string) {
-  if (estado === "aceptada") return "pastilla pastilla-positiva";
-  if (estado === "enviada") return "pastilla pastilla-acento";
-  if (estado === "rechazada") return "pastilla pastilla-bloqueada";
-  return "pastilla";
-}
-
 function textoAlcance(expediente: ExpedienteTrabajo): string {
   const dirigidoId = expediente.solicitud.dirigida_a_perfil_proveedor_id;
   if (!dirigidoId) return "Abierta al mercado";
@@ -148,13 +146,17 @@ export function DetalleTrabajoAdmin() {
   }, [solicitudId]);
 
   const titulo = expediente?.solicitud.titulo ?? (cargando ? "Cargando…" : "Caso");
+  const etapa = expediente ? inferirEtapa(expediente) : null;
   const volver = useMemo(
     () => (
-      <Link to="/admin/trabajos" className="hub-volver">
-        ← Trabajos
-      </Link>
+      <>
+        <Link to="/admin/trabajos" className="hub-volver">
+          ← Trabajos
+        </Link>
+        {etapa ? <Badge variant="secondary">{etapa}</Badge> : null}
+      </>
     ),
-    [],
+    [etapa],
   );
   useAdminTopbarContexto({ volver });
 
@@ -214,7 +216,9 @@ function FichaCaso({
   const etapa = inferirEtapa(expediente);
   const reclTexto = textoReclamacion(expediente);
   const ubicacion = lineasUbicacion(solicitud.ubicacion);
+  const direccionMapa = ubicacion.length > 0 ? ubicacion.join(", ") : "Sin ubicación registrada";
   const [marcaAbierta, setMarcaAbierta] = useState(false);
+  const [mapaAbierto, setMapaAbierto] = useState(false);
 
   return (
     <div className="ficha-crm ficha-crm-sin-der">
@@ -241,11 +245,22 @@ function FichaCaso({
 
         <SeccionColapsable titulo="Ubicación" abierta>
           {ubicacion.length > 0 ? (
-            <p className="ficha-caso-direccion">
-              {ubicacion.map((linea) => (
-                <span key={linea}>{linea}</span>
-              ))}
-            </p>
+            <>
+              <p className="ficha-caso-direccion">
+                {ubicacion.map((linea) => (
+                  <span key={linea}>{linea}</span>
+                ))}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="ficha-caso-btn-mapa"
+                onClick={() => setMapaAbierto(true)}
+              >
+                Ver mapa
+              </Button>
+            </>
           ) : (
             <p className="ficha-crm-seccion-nota">Sin ubicación registrada.</p>
           )}
@@ -321,6 +336,21 @@ function FichaCaso({
         onCerrar={() => setMarcaAbierta(false)}
         onActualizado={onActualizado}
       />
+      {mapaAbierto ? (
+        <Dialog open={mapaAbierto} onOpenChange={setMapaAbierto}>
+          <DialogContent className="sm:max-w-xl" showCloseButton>
+            <DialogHeader>
+              <DialogTitle>Ubicación del servicio</DialogTitle>
+              <DialogDescription>{direccionMapa}</DialogDescription>
+            </DialogHeader>
+            <MapaCaso
+              direccion={direccionMapa}
+              lat={solicitud.ubicacion?.latitud}
+              lng={solicitud.ubicacion?.longitud}
+            />
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </div>
   );
 }
@@ -500,7 +530,7 @@ function ModalMarcasCaso({
 
 function PestaniaCotizacion({ expediente }: { expediente: ExpedienteTrabajo }) {
   const lista = cotizacionesOrdenadas(expediente.cotizaciones);
-  const [abierta, setAbierta] = useState<CotizacionTrabajo | null>(null);
+  const [indice, setIndice] = useState<number | null>(null);
 
   return (
     <>
@@ -521,16 +551,16 @@ function PestaniaCotizacion({ expediente }: { expediente: ExpedienteTrabajo }) {
                 </td>
               </tr>
             ) : (
-              lista.map((cotizacion) => (
+              lista.map((cotizacion, i) => (
                 <tr
                   key={cotizacion.id}
                   tabIndex={0}
                   aria-label={`Ver cotización de ${cotizacion.proveedor}`}
-                  onClick={() => setAbierta(cotizacion)}
+                  onClick={() => setIndice(i)}
                   onKeyDown={(evento) => {
                     if (evento.key === "Enter" || evento.key === " ") {
                       evento.preventDefault();
-                      setAbierta(cotizacion);
+                      setIndice(i);
                     }
                   }}
                 >
@@ -545,18 +575,26 @@ function PestaniaCotizacion({ expediente }: { expediente: ExpedienteTrabajo }) {
           </tbody>
         </table>
       </div>
-      <ModalCotizacion cotizacion={abierta} onCerrar={() => setAbierta(null)} />
+      <ModalCotizacion lista={lista} indice={indice} onIndice={setIndice} onCerrar={() => setIndice(null)} />
     </>
   );
 }
 
 function ModalCotizacion({
-  cotizacion,
+  lista,
+  indice,
+  onIndice,
   onCerrar,
 }: {
-  cotizacion: CotizacionTrabajo | null;
+  lista: CotizacionTrabajo[];
+  indice: number | null;
+  onIndice: (indice: number) => void;
   onCerrar: () => void;
 }) {
+  const n = lista.length;
+  const indiceActual = indice === null || n === 0 ? 0 : Math.min(Math.max(indice, 0), n - 1);
+  const cotizacion = indice === null ? null : (lista[indiceActual] ?? null);
+
   return (
     <Dialog
       open={cotizacion !== null}
@@ -572,18 +610,54 @@ function ModalCotizacion({
             ) : null}
             <div className="modal-cotizacion-identidad-texto">
               <DialogTitle>{cotizacion?.proveedor ?? "Cotización"}</DialogTitle>
-              <DialogDescription>Detalle de la cotización</DialogDescription>
+              <DialogDescription>
+                {cotizacion && n > 0 ? `Cotización ${indiceActual + 1} de ${n}` : "Detalle de la cotización"}
+              </DialogDescription>
             </div>
             {cotizacion ? (
-              <span className={clasePastillaCotizacion(cotizacion.estado)}>
-                {etiquetaEstado(cotizacion.estado)}
-              </span>
+              <Pastilla tono={tonoCotizacion(cotizacion.estado)}>{etiquetaEstado(cotizacion.estado)}</Pastilla>
             ) : null}
           </div>
         </DialogHeader>
         {cotizacion ? (
           <>
             <div className="modal-cotizacion-cuerpo">
+              {n > 1 ? (
+                <div className="cotizacion-selector">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={indiceActual <= 0}
+                    onClick={() => onIndice(indiceActual - 1)}
+                  >
+                    Anterior
+                  </Button>
+                  <div className="cotizacion-selector-centro">
+                    <Select value={cotizacion.id} onValueChange={(id) => onIndice(lista.findIndex((c) => c.id === id))}>
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {lista.map((c, i) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {`Cotización ${i + 1} · ${c.proveedor || "Proveedor"} · ${dineroMxn(c.costo_mxn)}`}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={indiceActual >= n - 1}
+                    onClick={() => onIndice(indiceActual + 1)}
+                  >
+                    Siguiente
+                  </Button>
+                </div>
+              ) : null}
               <div className="modal-cotizacion-hechos">
                 <div>
                   <span>Costo</span>
@@ -659,9 +733,9 @@ function PestaniaServicio({
         <AvatarCaso nombre={servicio.proveedor} semilla={servicio.perfil_proveedor_id} />
         <div className="ficha-caso-proveedor-cuerpo">
           <strong>{servicio.proveedor}</strong>
-          <span className="ficha-crm-caso-meta">
-            {etiquetaEstado(servicio.estado)}
-            {servicio.tecnico ? ` · Técnico: ${servicio.tecnico}` : " · Sin técnico asignado"}
+          <span className="ficha-crm-caso-meta ficha-caso-proveedor-meta">
+            <Pastilla tono={tonoEstadoServicio(servicio.estado)}>{etiquetaEstado(servicio.estado)}</Pastilla>
+            <span>{servicio.tecnico ? `Técnico: ${servicio.tecnico}` : "Sin técnico asignado"}</span>
           </span>
         </div>
         <Button
@@ -870,6 +944,14 @@ function SeccionColapsable({
       {mostrarCuerpo ? <div className={cn("ficha-crm-seccion-cuerpo", cuerpoClassName)}>{children}</div> : null}
     </section>
   );
+}
+
+function tonoCotizacion(estado: string): TonoPastilla {
+  const k = estado.toLowerCase();
+  if (k === "aceptada" || k === "elegida") return "positiva";
+  if (k === "rechazada" || k === "vencida") return "negativa";
+  if (k === "enviada") return "acento";
+  return "neutra";
 }
 
 function AvatarCaso({
