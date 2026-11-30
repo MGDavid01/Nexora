@@ -26,7 +26,6 @@ from app.models.enums import (
     EstadoSolicitud,
     FuncionProveedor,
     estado_servicio_publico,
-    etiqueta_categoria_reclamacion,
     etiqueta_codigo_marca,
 )
 from app.schemas.trabajos import (
@@ -48,7 +47,7 @@ from app.schemas.trabajos import (
 )
 from app.schemas.usuarios import MarcaIn
 from app.services.marcas import aplicar_marca
-from app.services.reclamaciones import cerrar_reclamacion
+from app.services.reclamaciones import cerrar_reclamacion, reclamacion_a_out
 
 
 async def listar_trabajos(
@@ -367,19 +366,7 @@ def _informe_out(informe: HistorialServicio, grafo: _Grafo) -> InformeTrabajoOut
 
 
 def _reclamacion_out(item: Reclamacion, grafo: _Grafo) -> ReclamacionTrabajoOut:
-    reclamante = grafo.usuarios.get(item.reclamante_usuario_id)
-    return ReclamacionTrabajoOut(
-        id=item.id,
-        servicio_id=item.servicio_id,
-        reclamante_usuario_id=item.reclamante_usuario_id,
-        reclamante=reclamante.nombre if reclamante else None,
-        categoria=item.categoria,
-        categoria_etiqueta=etiqueta_categoria_reclamacion(item.categoria),
-        motivo=item.motivo,
-        estado=item.estado,
-        creada_en=item.creada_en,
-        cerrada_en=item.cerrada_en,
-    )
+    return reclamacion_a_out(item, grafo.usuarios.get(item.reclamante_usuario_id))
 
 
 def _marca_out(item: Sancion) -> MarcaCasoOut:

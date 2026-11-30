@@ -5,7 +5,10 @@ from pydantic import BaseModel, EmailStr, Field, field_validator, model_validato
 
 from typing import Literal
 
+from app.models.categorias import CATEGORIAS_SERVICIO
 from app.models.enums import FuncionProveedor, TipoCuenta, TipoPerfilCliente, TipoPerfilProveedor
+
+_CATEGORIA_CANONICA = {nombre.casefold(): nombre for nombre in CATEGORIAS_SERVICIO}
 
 _DIGITOS = re.compile(r"\D+")
 
@@ -41,7 +44,7 @@ class RegistroCliente(BaseModel):
     telefono: str
     tipo: TipoPerfilCliente
     nombre_comercial: str | None = None
-    ubicacion: UbicacionIn
+    ubicacion: UbicacionIn | None = Field(default=None)
 
     @field_validator("nombre", "nombre_comercial")
     @classmethod
@@ -81,7 +84,7 @@ class RegistroProveedor(BaseModel):
     descripcion: str = Field(min_length=1)
     categorias: list[str] = Field(min_length=1)
     tipo_cuenta: Literal["empresa", "negocio"] = "empresa"
-    ubicacion: UbicacionIn
+    ubicacion: UbicacionIn | None = Field(default=None)
 
     @field_validator("nombre", "nombre_comercial", "descripcion")
     @classmethod
@@ -111,11 +114,14 @@ class RegistroProveedor(BaseModel):
         vistas: set[str] = set()
         for categoria in value:
             nombre = categoria.strip()
-            clave = nombre.casefold()
-            if not nombre or clave in vistas:
+            canonica = _CATEGORIA_CANONICA.get(nombre.casefold())
+            if canonica is None:
+                raise ValueError("Elige una categoría del catálogo")
+            clave = canonica.casefold()
+            if clave in vistas:
                 continue
             vistas.add(clave)
-            limpias.append(nombre)
+            limpias.append(canonica)
         if not limpias:
             raise ValueError("Indica al menos una categoría")
         return limpias

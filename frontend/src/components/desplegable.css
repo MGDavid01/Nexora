@@ -1,0 +1,69 @@
+.desplegable {
+  display: block;
+  min-width: 0;
+  width: 100%;
+}
+
+.desplegable-disparo {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  min-height: 2.15rem;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.desplegable-disparo[data-size="sm"] {
+  min-height: 2rem;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.desplegable-disparo [data-slot="select-value"] {
+  display: block;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.desplegable-disparo svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.desplegable-lista {
+  min-width: var(--radix-select-trigger-width);
+  overflow-x: hidden;
+}
+
+.desplegable-lista [data-slot="select-item"] {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.campo-crm .desplegable,
+.modal-marcas-caso-cuerpo .desplegable {
+  width: 100%;
+}
+
+.modal-marcas-caso-cuerpo .desplegable-disparo {
+  border-color: var(--modal-line, var(--hub-line, #dfe3eb));
+  background: var(--modal-surface, #fff);
+  color: var(--modal-ink, #2d3e50);
+}
+
+.modal-marcas-caso-cuerpo .desplegable-disparo:focus-visible {
+  border-color: var(--modal-accent, #306998);
+  outline: 2px solid var(--modal-accent-soft, #e4eef6);
+}

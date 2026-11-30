@@ -37,9 +37,10 @@ async def registrar_cliente(
     perfil = PerfilCliente(tipo=datos.tipo, nombre_comercial=datos.nombre_comercial)
     session.add(perfil)
     await session.flush()
-    ubicacion = _ubicacion(datos.ubicacion, perfil_cliente_id=perfil.id)
-    session.add(ubicacion)
-    await intentar_geocodificar(ubicacion)
+    if datos.ubicacion is not None:
+        ubicacion = _ubicacion(datos.ubicacion, perfil_cliente_id=perfil.id)
+        session.add(ubicacion)
+        await intentar_geocodificar(ubicacion)
     usuario = Usuario(
         nombre=datos.nombre,
         correo=datos.correo,
@@ -68,9 +69,10 @@ async def registrar_proveedor(
     )
     session.add(perfil)
     await session.flush()
-    ubicacion = _ubicacion(datos.ubicacion, perfil_proveedor_id=perfil.id)
-    session.add(ubicacion)
-    await intentar_geocodificar(ubicacion)
+    if datos.ubicacion is not None:
+        ubicacion = _ubicacion(datos.ubicacion, perfil_proveedor_id=perfil.id)
+        session.add(ubicacion)
+        await intentar_geocodificar(ubicacion)
     for nombre in datos.categorias:
         categoria = await _categoria(session, nombre)
         session.add(

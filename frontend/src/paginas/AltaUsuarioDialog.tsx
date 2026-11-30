@@ -2,13 +2,14 @@ import { type FormEvent, type ReactNode, useMemo, useState } from "react";
 import { Building2Icon, ShieldIcon, StoreIcon, UserRoundIcon, XIcon } from "lucide-react";
 import {
   api,
+  CATEGORIAS_SERVICIO,
   registrarAdministrador,
   registrarEmpresaAdmin,
   registrarNegocioAdmin,
 } from "../api";
 import { digitos, texto, validarAlta } from "../validarAlta";
-import { ubicacionDe } from "./FormularioRegistro";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,6 +22,7 @@ import {
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Desplegable } from "../components/Desplegable";
 import { cn } from "cn";
 
 export type FamiliaAlta = "cliente" | "proveedor" | "administrador";
@@ -42,14 +44,10 @@ function pasosTrasTipo(familia: FamiliaAlta | null): PasoDef[] {
     return [
       { id: "perfil", etiqueta: "Negocio" },
       { id: "cuenta", etiqueta: "Cuenta" },
-      { id: "ubicacion", etiqueta: "Ubicación" },
     ];
   }
   if (familia === "cliente") {
-    return [
-      { id: "cuenta", etiqueta: "Cuenta" },
-      { id: "ubicacion", etiqueta: "Ubicación" },
-    ];
+    return [{ id: "cuenta", etiqueta: "Cuenta" }];
   }
   return [];
 }
@@ -187,7 +185,8 @@ function AltaUsuarioCuerpo({
         <div className="flex flex-col gap-1 pr-8">
           <DialogTitle>Registrar usuario</DialogTitle>
           <DialogDescription>
-            Elige el tipo de cuenta y completa los datos por secciones.
+            Elige el tipo de cuenta y completa los datos por secciones. Los campos con * son
+            obligatorios.
           </DialogDescription>
         </div>
         <IndicadorPasos pasos={pasos} actual={Math.min(paso, pasos.length - 1)} />
@@ -221,16 +220,9 @@ function AltaUsuarioCuerpo({
             </Seccion>
           ) : null}
           {familia === "cliente" || familia === "proveedor" ? (
-            <>
-              <Seccion visible={actual.id === "cuenta"}>
-                <CamposCuentaAlta
-                  empresaCliente={familia === "cliente" && formaCliente === "empresa"}
-                />
-              </Seccion>
-              <Seccion visible={actual.id === "ubicacion"}>
-                <CamposUbicacionAlta />
-              </Seccion>
-            </>
+            <Seccion visible={actual.id === "cuenta"}>
+              <CamposCuentaAlta empresaCliente={familia === "cliente" && formaCliente === "empresa"} />
+            </Seccion>
           ) : null}
           {error ? (
             <Alert variant="destructive" className="mt-4">
@@ -461,21 +453,75 @@ function Seccion({ visible, children }: { visible: boolean; children: ReactNode 
   );
 }
 
+function etiquetaObligatoria(texto: string) {
+  return (
+    <span>
+      {texto}{" "}
+      <span className="text-destructive" title="Obligatorio">
+        *
+      </span>
+      <span className="sr-only"> (obligatorio)</span>
+    </span>
+  );
+}
+
 function CamposPerfilProveedor() {
+  const [categorias, setCategorias] = useState<string[]>([]);
+  const disponibles = CATEGORIAS_SERVICIO.filter((nombre) => !categorias.includes(nombre));
+
+  function agregarCategoria(nombre: string) {
+    setCategorias((prev) => (prev.includes(nombre) ? prev : [...prev, nombre]));
+  }
+
+  function quitarCategoria(nombre: string) {
+    setCategorias((prev) => prev.filter((item) => item !== nombre));
+  }
+
   return (
     <FieldGroup>
       <Field>
-        <FieldLabel htmlFor="alta-razon">Nombre comercial o razón social</FieldLabel>
-        <Input id="alta-razon" name="nombre_comercial" autoComplete="off" />
+        <FieldLabel htmlFor="alta-razon">{etiquetaObligatoria("Nombre comercial o razón social")}</FieldLabel>
+        <Input id="alta-razon" name="nombre_comercial" autoComplete="off" aria-required="true" />
       </Field>
       <Field>
-        <FieldLabel htmlFor="alta-descripcion">Descripción de servicios</FieldLabel>
-        <Textarea id="alta-descripcion" name="descripcion" rows={3} />
+        <FieldLabel htmlFor="alta-descripcion">{etiquetaObligatoria("Presentación de la empresa")}</FieldLabel>
+        <Textarea id="alta-descripcion" name="descripcion" rows={3} aria-required="true" />
       </Field>
       <Field>
-        <FieldLabel htmlFor="alta-categorias">Categorías</FieldLabel>
-        <Input id="alta-categorias" name="categorias" placeholder="Redes, mantenimiento" autoComplete="off" />
-        <FieldDescription>Separa con comas. Hace falta al menos una.</FieldDescription>
+        <FieldLabel htmlFor="alta-categorias">{etiquetaObligatoria("Categorías")}</FieldLabel>
+        {categorias.map((nombre) => (
+          <input key={nombre} type="hidden" name="categorias" value={nombre} />
+        ))}
+        {disponibles.length > 0 ? (
+          <Desplegable
+            key={categorias.join("|")}
+            id="alta-categorias"
+            className="w-full"
+            placeholder="Elige una categoría"
+            onChange={agregarCategoria}
+            opciones={disponibles.map((nombre) => ({ valor: nombre, etiqueta: nombre }))}
+          />
+        ) : (
+          <p className="text-sm text-muted-foreground">Ya están las categorías disponibles.</p>
+        )}
+        {categorias.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5">
+            {categorias.map((nombre) => (
+              <Badge key={nombre} variant="secondary" className="h-7 gap-1 pr-1">
+                {nombre}
+                <button
+                  type="button"
+                  className="rounded-full p-0.5 hover:bg-muted"
+                  onClick={() => quitarCategoria(nombre)}
+                  aria-label={`Quitar ${nombre}`}
+                >
+                  <XIcon className="size-3" />
+                </button>
+              </Badge>
+            ))}
+          </div>
+        ) : null}
+        <FieldDescription>Elige al menos una del catálogo. Puedes agregar varias.</FieldDescription>
       </Field>
     </FieldGroup>
   );
@@ -485,12 +531,19 @@ function CamposIdentidad() {
   return (
     <FieldGroup>
       <Field>
-        <FieldLabel htmlFor="alta-nombre">Nombre de la persona</FieldLabel>
-        <Input id="alta-nombre" name="nombre" autoComplete="off" />
+        <FieldLabel htmlFor="alta-nombre">{etiquetaObligatoria("Nombre de la persona")}</FieldLabel>
+        <Input id="alta-nombre" name="nombre" autoComplete="off" aria-required="true" />
       </Field>
       <Field>
-        <FieldLabel htmlFor="alta-telefono">Teléfono</FieldLabel>
-        <Input id="alta-telefono" name="telefono" inputMode="numeric" placeholder="10 dígitos" autoComplete="off" />
+        <FieldLabel htmlFor="alta-telefono">{etiquetaObligatoria("Teléfono")}</FieldLabel>
+        <Input
+          id="alta-telefono"
+          name="telefono"
+          inputMode="numeric"
+          placeholder="10 dígitos"
+          autoComplete="off"
+          aria-required="true"
+        />
       </Field>
     </FieldGroup>
   );
@@ -500,12 +553,18 @@ function CamposAcceso() {
   return (
     <FieldGroup>
       <Field>
-        <FieldLabel htmlFor="alta-correo">Correo</FieldLabel>
-        <Input id="alta-correo" name="correo" type="email" autoComplete="off" />
+        <FieldLabel htmlFor="alta-correo">{etiquetaObligatoria("Correo")}</FieldLabel>
+        <Input id="alta-correo" name="correo" type="email" autoComplete="off" aria-required="true" />
       </Field>
       <Field>
-        <FieldLabel htmlFor="alta-contrasena">Contraseña inicial</FieldLabel>
-        <Input id="alta-contrasena" name="contrasena" type="password" autoComplete="new-password" />
+        <FieldLabel htmlFor="alta-contrasena">{etiquetaObligatoria("Contraseña inicial")}</FieldLabel>
+        <Input
+          id="alta-contrasena"
+          name="contrasena"
+          type="password"
+          autoComplete="new-password"
+          aria-required="true"
+        />
         <FieldDescription>Mínimo 8 caracteres. Se la entregas a quien va a entrar.</FieldDescription>
       </Field>
     </FieldGroup>
@@ -517,60 +576,57 @@ function CamposCuentaAlta({ empresaCliente = false }: { empresaCliente?: boolean
     <FieldGroup>
       {empresaCliente ? (
         <Field>
-          <FieldLabel htmlFor="alta-nombre-comercial">Nombre comercial</FieldLabel>
-          <Input id="alta-nombre-comercial" name="nombre_comercial" autoComplete="off" />
+          <FieldLabel htmlFor="alta-nombre-comercial">{etiquetaObligatoria("Nombre comercial")}</FieldLabel>
+          <Input id="alta-nombre-comercial" name="nombre_comercial" autoComplete="off" aria-required="true" />
         </Field>
       ) : null}
       <Field>
-        <FieldLabel htmlFor="alta-nombre">Nombre de la persona</FieldLabel>
-        <Input id="alta-nombre" name="nombre" autoComplete="off" />
+        <FieldLabel htmlFor="alta-nombre">{etiquetaObligatoria("Nombre de la persona")}</FieldLabel>
+        <Input id="alta-nombre" name="nombre" autoComplete="off" aria-required="true" />
       </Field>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field>
-          <FieldLabel htmlFor="alta-correo">Correo</FieldLabel>
-          <Input id="alta-correo" name="correo" type="email" autoComplete="off" />
+          <FieldLabel htmlFor="alta-correo">{etiquetaObligatoria("Correo")}</FieldLabel>
+          <Input id="alta-correo" name="correo" type="email" autoComplete="off" aria-required="true" />
         </Field>
         <Field>
-          <FieldLabel htmlFor="alta-telefono">Teléfono</FieldLabel>
-          <Input id="alta-telefono" name="telefono" inputMode="numeric" placeholder="10 dígitos" autoComplete="off" />
+          <FieldLabel htmlFor="alta-telefono">{etiquetaObligatoria("Teléfono")}</FieldLabel>
+          <Input
+            id="alta-telefono"
+            name="telefono"
+            inputMode="numeric"
+            placeholder="10 dígitos"
+            autoComplete="off"
+            aria-required="true"
+          />
         </Field>
       </div>
       <Field>
-        <FieldLabel htmlFor="alta-contrasena">Contraseña inicial</FieldLabel>
-        <Input id="alta-contrasena" name="contrasena" type="password" autoComplete="new-password" />
+        <FieldLabel htmlFor="alta-contrasena">{etiquetaObligatoria("Contraseña inicial")}</FieldLabel>
+        <Input
+          id="alta-contrasena"
+          name="contrasena"
+          type="password"
+          autoComplete="new-password"
+          aria-required="true"
+        />
         <FieldDescription>Mínimo 8 caracteres. Se la entregas a quien va a entrar.</FieldDescription>
       </Field>
     </FieldGroup>
   );
 }
 
-function CamposUbicacionAlta() {
-  return (
-    <FieldGroup>
-      <Field>
-        <FieldLabel htmlFor="alta-calle">Calle y número</FieldLabel>
-        <Input id="alta-calle" name="calle_numero" autoComplete="off" />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="alta-colonia">Colonia</FieldLabel>
-        <Input id="alta-colonia" name="colonia" autoComplete="off" />
-      </Field>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field>
-          <FieldLabel htmlFor="alta-ciudad">Ciudad</FieldLabel>
-          <Input id="alta-ciudad" name="ciudad" autoComplete="off" />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="alta-estado">Estado</FieldLabel>
-          <Input id="alta-estado" name="estado" autoComplete="off" />
-        </Field>
-      </div>
-      <Field>
-        <FieldLabel htmlFor="alta-cp">Código postal</FieldLabel>
-        <Input id="alta-cp" name="codigo_postal" inputMode="numeric" maxLength={5} placeholder="22000" autoComplete="off" />
-      </Field>
-    </FieldGroup>
-  );
+function categoriasDe(formulario: FormData): string[] {
+  const permitidas = new Set<string>(CATEGORIAS_SERVICIO);
+  const vistas = new Set<string>();
+  const limpias: string[] = [];
+  for (const valor of formulario.getAll("categorias")) {
+    const nombre = String(valor ?? "").trim();
+    if (!nombre || !permitidas.has(nombre) || vistas.has(nombre)) continue;
+    vistas.add(nombre);
+    limpias.push(nombre);
+  }
+  return limpias;
 }
 
 function validarPasoAlta(
@@ -584,11 +640,8 @@ function validarPasoAlta(
   }
   if (pasoId === "perfil") {
     if (!texto(formulario.get("nombre_comercial"))) return "El nombre comercial es obligatorio";
-    if (!texto(formulario.get("descripcion"))) return "La descripción de servicios es obligatoria";
-    const categorias = String(formulario.get("categorias") ?? "")
-      .split(",")
-      .map((c) => c.trim())
-      .filter(Boolean);
+    if (!texto(formulario.get("descripcion"))) return "La presentación de la empresa es obligatoria";
+    const categorias = categoriasDe(formulario);
     if (categorias.length === 0) return "Indica al menos una categoría";
     return null;
   }
@@ -620,13 +673,6 @@ function validarPasoAlta(
     if (digitos(formulario.get("telefono")).length !== 10) return "El teléfono debe tener 10 dígitos";
     return null;
   }
-  if (pasoId === "ubicacion") {
-    const ubicacion = ubicacionDe(formulario);
-    if (!ubicacion.calle_numero || !ubicacion.colonia || !ubicacion.ciudad || !ubicacion.estado) {
-      return "La ubicación está incompleta";
-    }
-    if (!/^\d{5}$/.test(ubicacion.codigo_postal)) return "El código postal debe tener 5 dígitos";
-  }
   return null;
 }
 
@@ -652,7 +698,6 @@ async function enviarAlta(
     contrasena: String(formulario.get("contrasena") ?? ""),
     telefono: digitos(formulario.get("telefono")),
     nombre_comercial: texto(formulario.get("nombre_comercial")) || null,
-    ubicacion: ubicacionDe(formulario),
   };
 
   if (familia === "cliente") {
@@ -668,10 +713,7 @@ async function enviarAlta(
     tipo: "empresa",
     nombre_comercial: texto(formulario.get("nombre_comercial")),
     descripcion: texto(formulario.get("descripcion")),
-    categorias: String(formulario.get("categorias") ?? "")
-      .split(",")
-      .map((c) => c.trim())
-      .filter(Boolean),
+    categorias: categoriasDe(formulario),
     tipo_cuenta: formaProveedor,
   };
   const fallo = validarAlta(datosProveedor, "proveedor");

@@ -19,7 +19,7 @@ No estaban dibujadas.
 | Entidad | Para qué | Decisión |
 |---------|----------|----------|
 | `Calificacion` | Dos por servicio (cliente → proveedor y proveedor → cliente), de 1 a 5. Si un lado no califica al cerrar, queda 4.5 fijo. | ADR-004, ADR-014, ADR-020 |
-| `Sancion` | Advertencia o sanción sobre un perfil cliente o proveedor. A la tercera marca distinta se bloquean todos sus usuarios. | ADR-008, ADR-010, ADR-022 |
+| `Sancion` | Advertencia o sanción sobre un perfil cliente o proveedor. A la tercera marca se bloquean todos sus usuarios. El mismo código puede repetirse. | ADR-008, ADR-010, ADR-022, ADR-048 |
 | `Reporte` | Medición de una acción del perfil. Distinto del informe de servicio y del historial. | ADR-008, ADR-038 |
 | `InformeServicio` | Documento de campo al cerrar. Antes `HistorialServicio`. | ADR-038 |
 | `DispositivoEsp32` | Equipo alquilado a un perfil cliente o proveedor. Canal de voz (RN-018, RN-019). | ADR-003, ADR-008, ADR-041, ADR-042 |

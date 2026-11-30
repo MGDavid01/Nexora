@@ -1,7 +1,7 @@
 import asyncio
 
 from app.core.config import settings
-from app.models.entities import PerfilProveedor, Usuario
+from app.models.entities import PerfilProveedor, Ubicacion, Usuario
 from app.models.enums import FuncionProveedor, TipoCuenta, TipoPerfilProveedor
 from app.schemas.auth import RegistroProveedor
 from app.services.registro import registrar_proveedor
@@ -69,7 +69,7 @@ def test_alta_negocio_administrativo_campo() -> None:
                 tipo=TipoPerfilProveedor.persona,
                 nombre_comercial="Taller Uno",
                 descripcion="Campo",
-                categorias=["Soporte"],
+                categorias=["Soporte técnico"],
                 tipo_cuenta="negocio",
                 ubicacion=_UBICACION,
             ),
@@ -78,3 +78,27 @@ def test_alta_negocio_administrativo_campo() -> None:
     )
     assert usuario.tipo_cuenta == TipoCuenta.negocio
     assert usuario.funcion == FuncionProveedor.administrativo_campo
+
+
+def test_alta_sin_ubicacion_no_crea_fila() -> None:
+    sesion = SesionMemoria()
+    admin = _admin(sesion)
+    usuario = asyncio.run(
+        registrar_proveedor(
+            sesion,
+            RegistroProveedor(
+                nombre="Nora",
+                correo="nora-sin-ubi@example.com",
+                contrasena="secreta123",
+                telefono="6644444444",
+                tipo=TipoPerfilProveedor.persona,
+                nombre_comercial="Taller Dos",
+                descripcion="Campo",
+                categorias=["Hardware"],
+                tipo_cuenta="negocio",
+            ),
+            admin,
+        )
+    )
+    assert usuario.perfil_proveedor_id is not None
+    assert sesion.listas[Ubicacion] == []

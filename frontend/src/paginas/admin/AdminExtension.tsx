@@ -55,13 +55,7 @@ import {
 } from "@/components/ui/dialog";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Desplegable } from "../../components/Desplegable";
 
 export function ReportesAdmin() {
   return (
@@ -589,37 +583,32 @@ export function DispositivosAdmin() {
             <FieldGroup>
               <Field>
                 <FieldLabel htmlFor="disp-asig-tipo">Tipo</FieldLabel>
-                <Select
+                <Desplegable
+                  id="disp-asig-tipo"
+                  className="w-full"
                   value={tipoAsignacion}
-                  onValueChange={(v) => {
+                  placeholder="Tipo"
+                  onChange={(v) => {
                     setTipoAsignacion(v as TipoAsignacion);
                     setPerfilId("");
                   }}
-                >
-                  <SelectTrigger id="disp-asig-tipo" className="w-full">
-                    <SelectValue placeholder="Tipo" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="cliente">Cliente</SelectItem>
-                    <SelectItem value="proveedor">Proveedor</SelectItem>
-                  </SelectContent>
-                </Select>
+                  opciones={[
+                    { valor: "cliente", etiqueta: "Cliente" },
+                    { valor: "proveedor", etiqueta: "Proveedor" },
+                  ]}
+                />
               </Field>
               {perfilesOpcion.length > 0 ? (
                 <Field>
                   <FieldLabel htmlFor="disp-asig-perfil">Perfil</FieldLabel>
-                  <Select value={perfilId || undefined} onValueChange={setPerfilId}>
-                    <SelectTrigger id="disp-asig-perfil" className="w-full">
-                      <SelectValue placeholder="Elegir perfil" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {perfilesOpcion.map((p) => (
-                        <SelectItem key={p.valor} value={p.valor}>
-                          {p.etiqueta}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Desplegable
+                    id="disp-asig-perfil"
+                    className="w-full"
+                    value={perfilId}
+                    placeholder="Elegir perfil"
+                    onChange={setPerfilId}
+                    opciones={perfilesOpcion.map((p) => ({ valor: p.valor, etiqueta: p.etiqueta }))}
+                  />
                 </Field>
               ) : (
                 <Field>

@@ -2,15 +2,10 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { CheckIcon, RefreshCwIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Desplegable } from "../components/Desplegable";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useAccionesEnTopbar } from "../admin/AdminTopbar";
+import { useAccionesEnTopbar, useEnAdminShell } from "../admin/AdminTopbar";
+import { BarraScroll } from "../components/BarraScroll";
 import { fechaDia, horaCorta } from "../utilidades/formato";
 import { inicialesDe, tonoDeTexto, type Orden } from "./orden";
 import "./vista-lista.css";
@@ -184,18 +179,15 @@ export function FiltroLista<T extends string>({
       <label className="vl-filtro-etiq" htmlFor={id}>
         {etiqueta}
       </label>
-      <Select value={valor} onValueChange={(v) => onCambio(v as T)}>
-        <SelectTrigger id={id} size="sm" style={{ minWidth: ancho }}>
-          <SelectValue placeholder={etiqueta} />
-        </SelectTrigger>
-        <SelectContent align="start" position="popper" style={{ minWidth: ancho }}>
-          {opciones.map((o) => (
-            <SelectItem key={o.valor} value={o.valor}>
-              {o.etiqueta}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <Desplegable
+        id={id}
+        size="sm"
+        style={{ minWidth: ancho }}
+        value={valor}
+        placeholder={etiqueta}
+        onChange={(v) => onCambio(v as T)}
+        opciones={opciones.map((o) => ({ valor: o.valor, etiqueta: o.etiqueta }))}
+      />
     </span>
   );
 }
@@ -217,6 +209,10 @@ export function AvisoLista({
 
 /** Zona con scroll propio que contiene la tabla o el estado vacío. */
 export function ListaScroll({ children }: { children: ReactNode }) {
+  const enAdmin = useEnAdminShell();
+  if (enAdmin) {
+    return <BarraScroll className="vl-scroll">{children}</BarraScroll>;
+  }
   return <div className="vl-scroll">{children}</div>;
 }
 

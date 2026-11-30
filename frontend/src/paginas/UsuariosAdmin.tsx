@@ -12,15 +12,10 @@ import { CheckIcon, RefreshCwIcon, UserPlusIcon } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Desplegable } from "../components/Desplegable";
 import { useAdminTopbarAcciones } from "../admin/AdminTopbar";
 import { ConversionesAdmin } from "./admin/AdminExtension";
+import { ListaScroll } from "../vista-lista/VistaLista";
 import "../usuarios-admin.css";
 import "../usuarios-v2.css";
 
@@ -208,43 +203,47 @@ export function UsuariosAdmin() {
                 />
               </label>
 
-              <label className="pestanias-filtro-etiq" htmlFor="filtro-acceso-usuarios">
-                Estado
-              </label>
-              <Select value={tabAcceso} onValueChange={(v) => setTabAcceso(v as TabAcceso)}>
-                <SelectTrigger id="filtro-acceso-usuarios" size="sm" className="min-w-[11rem]">
-                  <SelectValue placeholder="Elegir estado" />
-                </SelectTrigger>
-                <SelectContent align="start" position="popper" className="min-w-[11rem]">
-                  {PESTANIAS.map((p) => {
+              <span className="filtro">
+                <label className="pestanias-filtro-etiq" htmlFor="filtro-acceso-usuarios">
+                  Estado
+                </label>
+                <Desplegable
+                  id="filtro-acceso-usuarios"
+                  size="sm"
+                  className="min-w-[11rem]"
+                  listaClassName="min-w-[11rem]"
+                  value={tabAcceso}
+                  placeholder="Elegir estado"
+                  onChange={(v) => setTabAcceso(v as TabAcceso)}
+                  opciones={PESTANIAS.map((p) => {
                     const n = conteoTab(p.id);
                     const texto = p.badge && n > 0 ? `${p.etiqueta} (${n})` : p.etiqueta;
-                    return (
-                      <SelectItem key={p.id} value={p.id}>
-                        {texto}
-                      </SelectItem>
-                    );
+                    return { valor: p.id, etiqueta: texto };
                   })}
-                </SelectContent>
-              </Select>
+                />
+              </span>
 
               {!filtroPerfilFijado ? (
-                <>
+                <span className="filtro">
                   <label className="pestanias-filtro-etiq" htmlFor="filtro-perfil-usuarios">
                     Perfil
                   </label>
-                  <Select value={lugarFiltro} onValueChange={(v) => setLugarFiltro(v as LugarFiltro)}>
-                    <SelectTrigger id="filtro-perfil-usuarios" size="sm" className="min-w-[9rem]">
-                      <SelectValue placeholder="Perfil" />
-                    </SelectTrigger>
-                    <SelectContent align="start" position="popper" className="min-w-[9rem]">
-                      <SelectItem value="todos">Todos</SelectItem>
-                      <SelectItem value="cliente">Clientes</SelectItem>
-                      <SelectItem value="negocio">Negocios y empresas</SelectItem>
-                      <SelectItem value="administrador">Administradores</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </>
+                  <Desplegable
+                    id="filtro-perfil-usuarios"
+                    size="sm"
+                    className="min-w-[9rem]"
+                    listaClassName="min-w-[9rem]"
+                    value={lugarFiltro}
+                    placeholder="Perfil"
+                    onChange={(v) => setLugarFiltro(v as LugarFiltro)}
+                    opciones={[
+                      { valor: "todos", etiqueta: "Todos" },
+                      { valor: "cliente", etiqueta: "Clientes" },
+                      { valor: "negocio", etiqueta: "Negocios y empresas" },
+                      { valor: "administrador", etiqueta: "Administradores" },
+                    ]}
+                  />
+                </span>
               ) : null}
 
               <div className="herramientas-iconos">
@@ -289,7 +288,7 @@ export function UsuariosAdmin() {
             </p>
           ) : null}
 
-          <div className="lista-scroll">
+          <ListaScroll>
           {cargando ? (
             <p className="vacio">Cargando padrón…</p>
           ) : cuentasVisibles.length === 0 ? (
@@ -358,7 +357,7 @@ export function UsuariosAdmin() {
               </tbody>
             </table>
           )}
-          </div>
+          </ListaScroll>
         </section>
       </div>
 

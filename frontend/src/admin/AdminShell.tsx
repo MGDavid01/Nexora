@@ -100,6 +100,27 @@ function subtituloWordmark(usuario: Usuario): string {
   return "Proveedor";
 }
 
+const CLAVE_BARRA = "nexora-barra-lateral";
+
+function leerBarraAbierta(usuarioId: string): boolean {
+  try {
+    const guardado = localStorage.getItem(`${CLAVE_BARRA}:${usuarioId}`);
+    if (guardado === "cerrada") return false;
+    if (guardado === "abierta") return true;
+  } catch {
+    /* sin localStorage */
+  }
+  return true;
+}
+
+function guardarBarraAbierta(usuarioId: string, abierta: boolean) {
+  try {
+    localStorage.setItem(`${CLAVE_BARRA}:${usuarioId}`, abierta ? "abierta" : "cerrada");
+  } catch {
+    /* sin localStorage */
+  }
+}
+
 function tituloBarra(pathname: string): string {
   if (pathname === "/inicio" || pathname.startsWith("/inicio/")) return "Inicio";
   if (pathname.startsWith("/cliente/servicios/")) return "Servicio";
@@ -170,6 +191,7 @@ export function AdminShell({
   const { tema, alternar } = useTema();
   const [error, setError] = useState("");
   const [cerrando, setCerrando] = useState(false);
+  const [barraAbierta, setBarraAbierta] = useState(() => leerBarraAbierta(usuario.id));
   const aClaro = tema === "oscuro";
   const esAdmin = usuario.tipo_cuenta === "administrador";
   const menuRol = useMemo((): ItemNav[] => {
@@ -185,6 +207,15 @@ export function AdminShell({
   useEffect(() => {
     setError("");
   }, [pathname]);
+
+  useEffect(() => {
+    setBarraAbierta(leerBarraAbierta(usuario.id));
+  }, [usuario.id]);
+
+  function onBarraAbierta(abierta: boolean) {
+    setBarraAbierta(abierta);
+    guardarBarraAbierta(usuario.id, abierta);
+  }
 
   async function onBaja() {
     if (!window.confirm("La cuenta dejará de poder entrar. ¿Continuar?")) return;
@@ -202,7 +233,11 @@ export function AdminShell({
     <TooltipProvider>
       <AdminTopbarProvider>
       <div className="marco marco-admin">
-        <SidebarProvider className="h-full min-h-0 overflow-hidden">
+        <SidebarProvider
+          className="h-full min-h-0 overflow-hidden"
+          open={barraAbierta}
+          onOpenChange={onBarraAbierta}
+        >
           <Sidebar collapsible="icon">
             <SidebarHeader>
               <div className="admin-brand">

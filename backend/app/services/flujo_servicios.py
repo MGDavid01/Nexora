@@ -42,6 +42,7 @@ from app.schemas.flujo import (
     TecnicoIn,
 )
 from app.services.avisos_negocio import avisar_cancelar
+from app.services.reclamaciones import lado_del_reclamante
 from app.services.ingresos import aplicar_cierre
 from app.services.perfiles import es_lado_administrativo, es_proveedor, exigir_cliente, puede_mover_servicio
 
@@ -81,12 +82,9 @@ async def _detalle_out(session: AsyncSession, servicio: Servicio, solicitud: Sol
     cliente_perfil = await session.get(PerfilCliente, solicitud.perfil_cliente_id)
     categoria = await session.get(CategoriaServicio, solicitud.categoria_id)
     tecnico = await session.get(Usuario, servicio.tecnico_usuario_id) if servicio.tecnico_usuario_id else None
+    usuarios = list((await session.exec(select(Usuario))).all())
     usuario_cli = next(
-        (
-            item
-            for item in (await session.exec(select(Usuario))).all()
-            if item.perfil_cliente_id == solicitud.perfil_cliente_id
-        ),
+        (item for item in usuarios if item.perfil_cliente_id == solicitud.perfil_cliente_id),
         None,
     )
     informe = next(
@@ -98,14 +96,22 @@ async def _detalle_out(session: AsyncSession, servicio: Servicio, solicitud: Sol
         for item in (await session.exec(select(Calificacion))).all()
         if item.servicio_id == servicio.id
     ]
-    abierta = next(
-        (
-            item
-            for item in (await session.exec(select(Reclamacion))).all()
-            if item.servicio_id == servicio.id and item.estado == EstadoReclamacion.abierta
-        ),
-        None,
-    )
+    por_id = {item.id: item for item in usuarios}
+    resumen_abiertas: list[ReclamacionResumenOut] = []
+    for item in (await session.exec(select(Reclamacion))).all():
+        if item.servicio_id != servicio.id or item.estado != EstadoReclamacion.abierta:
+            continue
+        reclamante = por_id.get(item.reclamante_usuario_id)
+        resumen_abiertas.append(
+            ReclamacionResumenOut(
+                id=item.id,
+                categoria=item.categoria,
+                categoria_etiqueta=etiqueta_categoria_reclamacion(item.categoria),
+                motivo=item.motivo,
+                estado=item.estado,
+                lado=lado_del_reclamante(reclamante) if reclamante else "proveedor",
+            )
+        )
     base = _servicio_out(servicio)
     return ServicioDetalleOut(
         **base.model_dump(),
@@ -118,17 +124,8 @@ async def _detalle_out(session: AsyncSession, servicio: Servicio, solicitud: Sol
         tecnico=tecnico.nombre if tecnico else None,
         informe=InformeOut.model_validate(informe, from_attributes=True) if informe else None,
         calificaciones=calificaciones,
-        reclamacion_abierta=(
-            ReclamacionResumenOut(
-                id=abierta.id,
-                categoria=abierta.categoria,
-                categoria_etiqueta=etiqueta_categoria_reclamacion(abierta.categoria),
-                motivo=abierta.motivo,
-                estado=abierta.estado,
-            )
-            if abierta
-            else None
-        ),
+        reclamacion_abierta=resumen_abiertas[0] if resumen_abiertas else None,
+        reclamaciones_abiertas=resumen_abiertas,
     )
 
 

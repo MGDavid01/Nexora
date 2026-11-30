@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, Navigate } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import {
   cotizacionesSolicitud,
   historialPropio,
@@ -83,9 +83,6 @@ function TableroRol({ lugar, nombre, fecha }: { lugar: Exclude<Lugar, "administr
           { etiqueta: "Por informe", valor: porInforme, tono: porInforme > 0 ? "alerta" : undefined },
         ];
 
-  const enlaceRapido =
-    lugar === "cliente" ? "/cliente/solicitudes" : lugar === "tecnico" ? "/proveedor/servicios" : "/proveedor/solicitudes";
-
   const tituloTopbar = `${saludo(fecha)}, ${nombre}`;
   useAdminTopbarTitulo(tituloTopbar);
 
@@ -102,9 +99,6 @@ function TableroRol({ lugar, nombre, fecha }: { lugar: Exclude<Lugar, "administr
           </article>
         ))}
       </div>
-      <p>
-        <Link to={enlaceRapido}>Ir al módulo principal →</Link>
-      </p>
     </section>
   );
 }

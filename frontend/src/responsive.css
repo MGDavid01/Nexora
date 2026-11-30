@@ -90,9 +90,8 @@ body {
 
 /* ---------- Tablas: scroll interno, sin romper la página ---------- */
 @media (max-width: 900px) {
-  .vl-scroll,
+  .vl-scroll:not(.barra-scroll),
   .hub-scroll.hub-tabla,
-  .lista-scroll,
   .tabla-wrap,
   .ficha-crm-tabla-wrap {
     overflow-x: auto;
@@ -101,7 +100,7 @@ body {
 
   .vl-tabla,
   .hub-scroll.hub-tabla table,
-  .vista-usuarios-v2 .lista-scroll table,
+  .vista-usuarios-v2 .vl-scroll table,
   .ficha-crm-tabla {
     min-width: 640px;
   }

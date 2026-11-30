@@ -197,12 +197,29 @@
   white-space: nowrap;
 }
 
+.vl-filtro .desplegable {
+  width: auto;
+  display: inline-block;
+}
+
+.vl-filtro .desplegable-disparo {
+  width: 100%;
+  max-width: 7.5rem;
+  justify-content: space-between;
+  gap: 0.35rem;
+  padding-inline: 8px 6px;
+}
+
+.vl-filtro .desplegable-disparo [data-slot="select-value"] {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .vista-lista .vl-barra [data-slot="select-trigger"] {
   height: 28px;
   min-height: 28px;
-  width: 100%;
   max-width: 7.5rem;
-  padding-inline: 8px 22px;
+  padding-inline: 8px;
   font-size: 12px;
   border-color: var(--vl-accent) !important;
   background: var(--vl-surface) !important;
@@ -267,7 +284,9 @@
 .vista-lista-admin .vl-scroll {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+}
+
+.vista-lista-admin .vl-scroll.barra-scroll .barra-scroll-vista {
   padding-bottom: 16px;
 }
 

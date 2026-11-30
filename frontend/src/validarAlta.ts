@@ -9,11 +9,12 @@ export function validarAlta(datos: Record<string, unknown>, perfil: PerfilAlta):
   if (digitos(datos.telefono).length !== 10) return "El teléfono debe tener 10 dígitos";
 
   const ubicacion = datos.ubicacion as Partial<Ubicacion> | undefined;
-  if (!ubicacion) return "La ubicación es obligatoria";
-  if (!texto(ubicacion.calle_numero) || !texto(ubicacion.colonia) || !texto(ubicacion.ciudad) || !texto(ubicacion.estado)) {
-    return "La ubicación está incompleta";
+  if (ubicacion) {
+    if (!texto(ubicacion.calle_numero) || !texto(ubicacion.colonia) || !texto(ubicacion.ciudad) || !texto(ubicacion.estado)) {
+      return "La ubicación está incompleta";
+    }
+    if (!/^\d{5}$/.test(texto(ubicacion.codigo_postal))) return "El código postal debe tener 5 dígitos";
   }
-  if (!/^\d{5}$/.test(texto(ubicacion.codigo_postal))) return "El código postal debe tener 5 dígitos";
 
   if (perfil === "cliente") return validarCliente(datos);
   return validarProveedor(datos);
@@ -34,7 +35,7 @@ function validarProveedor(datos: Record<string, unknown>): string | null {
   const tipo = texto(datos.tipo);
   if (tipo !== "persona" && tipo !== "empresa") return "El tipo de proveedor no es válido";
   if (!texto(datos.nombre_comercial)) return "El nombre comercial es obligatorio";
-  if (!texto(datos.descripcion)) return "La descripción de servicios es obligatoria";
+  if (!texto(datos.descripcion)) return "La presentación de la empresa es obligatoria";
   const categorias = Array.isArray(datos.categorias) ? datos.categorias.map(texto).filter(Boolean) : [];
   if (categorias.length === 0) return "Indica al menos una categoría";
   return null;

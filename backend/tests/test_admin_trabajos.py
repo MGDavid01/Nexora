@@ -257,16 +257,31 @@ def test_abrir_sin_categoria_422() -> None:
     assert error.value.status_code == 422
 
 
-def test_segunda_abierta_409() -> None:
-    sesion, cliente, _admin_prov, _tecnico, _administrador, caso = _caso_servicio()
-    asyncio.run(
+def test_varias_abiertas_mismo_servicio() -> None:
+    sesion, cliente, admin_prov, _tecnico, _administrador, caso = _caso_servicio()
+    primera = asyncio.run(
         abrir_reclamacion(sesion, cliente, caso.servicio.id, CategoriaReclamacion.sin_iniciar, "Uno")
     )
-    with pytest.raises(HTTPException) as error:
-        asyncio.run(
-            abrir_reclamacion(sesion, cliente, caso.servicio.id, CategoriaReclamacion.estancado_en_curso, "Dos")
+    segunda = asyncio.run(
+        abrir_reclamacion(sesion, cliente, caso.servicio.id, CategoriaReclamacion.estancado_en_curso, "Dos")
+    )
+    tercera = asyncio.run(
+        abrir_reclamacion(
+            sesion,
+            admin_prov,
+            caso.servicio.id,
+            CategoriaReclamacion.alcance_distinto,
+            "Tres",
         )
-    assert error.value.status_code == 409
+    )
+    assert primera.estado == EstadoReclamacion.abierta
+    assert segunda.estado == EstadoReclamacion.abierta
+    assert tercera.estado == EstadoReclamacion.abierta
+    assert primera.id != segunda.id != tercera.id
+    expediente = asyncio.run(obtener_expediente(sesion, caso.solicitud.id))
+    assert len(expediente.reclamaciones) == 3
+    assert {item.lado for item in expediente.reclamaciones} == {"cliente", "proveedor"}
+    assert all(item.estado == EstadoReclamacion.abierta for item in expediente.reclamaciones)
 
 
 def test_cerrar_sin_marca_no_crea_sancion() -> None:
@@ -312,7 +327,8 @@ def test_cerrar_con_marca_rn011() -> None:
     assert marcas[0].reclamacion_id == rec.id
     assert marcas[0].servicio_id == caso.servicio.id
     perfil = asyncio.run(sesion.get(PerfilProveedor, admin_prov.perfil_proveedor_id))
-    assert perfil.conteo_marcas == 1
+    assert perfil.conteo_marcas == 0
+    assert perfil.advertencias_ciclo == 1
 
 
 def test_abuso_uso_indebido_reclamacion() -> None:
@@ -333,7 +349,8 @@ def test_abuso_uso_indebido_reclamacion() -> None:
     )
     assert sesion.listas[Sancion][0].codigo == CodigoMarca.uso_indebido_reclamacion
     perfil = asyncio.run(sesion.get(PerfilCliente, cliente.perfil_cliente_id))
-    assert perfil.conteo_marcas == 1
+    assert perfil.conteo_marcas == 0
+    assert perfil.advertencias_ciclo == 1
 
 
 def test_marca_del_caso_suma_conteo() -> None:
@@ -352,12 +369,13 @@ def test_marca_del_caso_suma_conteo() -> None:
     )
     assert len(expediente.marcas) == 1
     perfil = asyncio.run(sesion.get(PerfilProveedor, admin_prov.perfil_proveedor_id))
-    assert perfil.conteo_marcas == 1
+    assert perfil.conteo_marcas == 0
+    assert perfil.advertencias_ciclo == 1
     assert perfil.bloqueado is False
 
 
-def test_marca_duplicada_del_caso_409() -> None:
-    sesion, _cliente, _admin_prov, _tecnico, _administrador, caso = _caso_servicio()
+def test_marca_del_caso_mismo_codigo_suma() -> None:
+    sesion, _cliente, admin_prov, _tecnico, _administrador, caso = _caso_servicio()
     datos = MarcaCasoIn(
         tipo=TipoMarca.advertencia,
         codigo=CodigoMarca.servicio_sin_iniciar,
@@ -365,20 +383,23 @@ def test_marca_duplicada_del_caso_409() -> None:
         perfil_afectado="proveedor",
     )
     asyncio.run(registrar_marca_del_caso(sesion, caso.solicitud.id, datos))
-    with pytest.raises(HTTPException) as error:
-        asyncio.run(
-            registrar_marca_del_caso(
-                sesion,
-                caso.solicitud.id,
-                MarcaCasoIn(
-                    tipo=TipoMarca.sancion,
-                    codigo=CodigoMarca.servicio_sin_iniciar,
-                    descripcion="Otra",
-                    perfil_afectado="proveedor",
-                ),
-            )
+    expediente = asyncio.run(
+        registrar_marca_del_caso(
+            sesion,
+            caso.solicitud.id,
+            MarcaCasoIn(
+                tipo=TipoMarca.sancion,
+                codigo=CodigoMarca.servicio_sin_iniciar,
+                descripcion="Otra",
+                perfil_afectado="proveedor",
+            ),
         )
-    assert error.value.status_code == 409
+    )
+    assert len(expediente.marcas) == 2
+    perfil = asyncio.run(sesion.get(PerfilProveedor, admin_prov.perfil_proveedor_id))
+    assert perfil.conteo_marcas == 1
+    assert perfil.advertencias_ciclo == 0
+    assert perfil.bloqueado is False
 
 
 def test_codigo_que_no_aplica_422() -> None:
@@ -397,6 +418,26 @@ def test_codigo_que_no_aplica_422() -> None:
             )
         )
     assert error.value.status_code == 422
+
+
+def test_tercera_marca_del_caso_mismo_codigo_bloquea() -> None:
+    sesion, _cliente, admin_prov, _tecnico, _administrador, caso = _caso_servicio()
+    for indice in range(3):
+        asyncio.run(
+            registrar_marca_del_caso(
+                sesion,
+                caso.solicitud.id,
+                MarcaCasoIn(
+                    tipo=TipoMarca.sancion,
+                    codigo=CodigoMarca.servicio_sin_iniciar,
+                    descripcion=f"Incidente {indice + 1}",
+                    perfil_afectado="proveedor",
+                ),
+            )
+        )
+    perfil = asyncio.run(sesion.get(PerfilProveedor, admin_prov.perfil_proveedor_id))
+    assert perfil.conteo_marcas == 3
+    assert perfil.bloqueado is True
 
 
 def test_tercera_marca_del_caso_distinta_bloquea() -> None:
@@ -608,7 +649,8 @@ def test_marca_desde_usuarios_sigue_funcionando() -> None:
             ),
         )
     )
-    assert detalle.conteo_marcas == 1
+    assert detalle.conteo_marcas == 0
+    assert detalle.advertencias_ciclo == 1
     assert detalle.marcas[0].servicio_id is None if hasattr(detalle.marcas[0], "servicio_id") else True
 
 

@@ -14,7 +14,8 @@ Tabla `perfil_cliente`.
 | tipo | `persona` \| `empresa` | sí | |
 | nombre_comercial | texto | no | El alta lo pide si el tipo es `empresa`. |
 | bloqueado | booleano | sí | Por defecto `false`. |
-| conteo_marcas | entero | sí | Por defecto `0`. Advertencias y sanciones suman aquí. |
+| conteo_marcas | entero | sí | Por defecto `0`. Solo sanciones (manuales o automáticas) suman aquí (ADR-049). |
+| advertencias_ciclo | entero | sí | Por defecto `0`. Advertencias del ciclo actual (0–2; al tercero se genera sanción automática). |
 | creado_en | fecha-hora | sí | La base lo pone al insertar. |
 
 ## PerfilProveedor
@@ -28,7 +29,8 @@ Tabla `perfil_proveedor`.
 | nombre_comercial | texto | sí | Nombre comercial o razón social. |
 | descripcion | texto | sí | Servicios que ofrece. |
 | bloqueado | booleano | sí | Por defecto `false`. |
-| conteo_marcas | entero | sí | Por defecto `0`. |
+| conteo_marcas | entero | sí | Por defecto `0`. Solo sanciones (ADR-049). |
+| advertencias_ciclo | entero | sí | Por defecto `0`. Ciclo actual de advertencias. |
 | creado_en | fecha-hora | sí | La base lo pone al insertar. |
 
 ## Usuario
@@ -194,9 +196,7 @@ Tabla `calificacion`. Una por lado y por servicio.
 
 ## Reclamacion
 
-Tabla `reclamacion`. Trámite sobre un servicio (RN-017, ADR-037). La marca al cerrar no vive aquí: se encuentra por `sancion.reclamacion_id`. No hay `sancion_id` en esta tabla (evita FK circular).
-
-Índice único parcial `reclamacion_abierta_por_servicio`: a lo sumo una fila `abierta` por `servicio_id`.
+Tabla `reclamacion`. Trámite sobre un servicio (RN-017, ADR-037, ADR-050). La marca al cerrar no vive aquí: se encuentra por `sancion.reclamacion_id`. No hay `sancion_id` en esta tabla (evita FK circular). Un servicio puede tener varias filas `abierta` a la vez (cliente y proveedor, incluso varias del mismo lado).
 
 | Atributo | Tipo | Obligatorio | Notas |
 |----------|------|-------------|--------|
@@ -211,14 +211,14 @@ Tabla `reclamacion`. Trámite sobre un servicio (RN-017, ADR-037). La marca al c
 
 ## Sancion
 
-Tabla `sancion`. Una fila es advertencia o sanción. Apunta a un solo perfil (XOR: `perfil_cliente_id` o `perfil_proveedor_id`). Unicidad `(perfil, codigo)`: índices parciales únicos por cliente y por proveedor.
+Tabla `sancion`. Una fila es advertencia o sanción. Apunta a un solo perfil (XOR: `perfil_cliente_id` o `perfil_proveedor_id`). El mismo `codigo` puede repetirse. Solo las filas `sancion` suman a `conteo_marcas`; las advertencias avanzan `advertencias_ciclo` (ADR-049, ADR-048).
 
 `reiteracion_vencimiento_24h` no lleva `servicio_id`.
 
 | Atributo | Tipo | Obligatorio | Notas |
 |----------|------|-------------|--------|
 | id | UUID | sí | |
-| tipo | `advertencia` \| `sancion` | sí | Las dos suman a `conteo_marcas`. |
+| tipo | `advertencia` \| `sancion` | sí | Solo `sancion` suma a `conteo_marcas`. |
 | codigo | `reiteracion_vencimiento_24h` \| `servicio_sin_iniciar` \| `informe_no_completado` \| `cancelacion_reiterada_servicio` \| `uso_indebido_reclamacion` \| `alcance_distinto_solicitud` | sí | Catálogo RN-011. |
 | descripcion | texto | sí | |
 | perfil_cliente_id | UUID | uno de los dos | Apunta a `perfil_cliente`. |

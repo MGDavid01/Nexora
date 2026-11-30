@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { ChevronDownIcon } from "lucide-react";
+import { cn } from "cn";
 import {
   abrirReclamacionServicio,
   asignarTecnicoServicio,
@@ -22,7 +23,6 @@ import {
   esPendienteInforme,
   fechaCorta,
   fechaDia,
-  horaCorta,
   tituloEstado,
   tituloTipoInforme,
 } from "../../utilidades/formato";
@@ -42,7 +42,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
-import { Avatar, Pastilla } from "../../vista-lista/VistaLista";
+import { Pastilla } from "../../vista-lista/VistaLista";
 import "./servicio-detalle.css";
 
 type Props = {
@@ -139,13 +139,14 @@ export function ServicioDetalle({ servicioId, tecnicos = [], volverA }: Props) {
   const cerrado = k === "cerrado" || k === "cancelado";
   const miLado = rol === "cliente" ? "cliente" : "proveedor";
   const yaCalifique = detalle.calificaciones.some((c) => c.lado === miLado);
-  const leyenda = leyendaAvance(rol, k, detalle.tecnico);
   const asignar = puedeAsignar(rol, k, detalle.tecnico_usuario_id, usuario);
   const iniciar = puedeIniciar(rol, k, detalle.tecnico_usuario_id, usuario);
   const terminar = puedeTerminar(rol, k, detalle.tecnico_usuario_id, usuario);
   const informe = puedeInforme(k, usuario);
   const calificar = puedeCalificar(rol, k, yaCalifique);
-  const reclamar = puedeReclamar(rol, k, detalle.reclamacion_abierta);
+  const reclamacionesAbiertas =
+    detalle.reclamaciones_abiertas ?? (detalle.reclamacion_abierta ? [detalle.reclamacion_abierta] : []);
+  const reclamar = puedeReclamar(rol, k);
   const cancelar = puedeCancelar(rol, k);
   const hayHerramientas = asignar || iniciar || terminar || informe || (!cerrado && (calificar || reclamar || cancelar));
 
@@ -168,7 +169,7 @@ export function ServicioDetalle({ servicioId, tecnicos = [], volverA }: Props) {
     <article className="ficha-servicio hub-page">
       <div className={`ficha-cuerpo${hayHerramientas ? "" : " ficha-cuerpo-sin-herramientas"}`}>
         <section className="ficha-caso" aria-labelledby="ficha-caso">
-          {error || mensaje || detalle.reclamacion_abierta ? (
+          {error || mensaje || reclamacionesAbiertas.length > 0 ? (
             <div className="ficha-avisos">
               {error ? (
                 <Alert variant="destructive">
@@ -180,13 +181,14 @@ export function ServicioDetalle({ servicioId, tecnicos = [], volverA }: Props) {
                   <AlertDescription>{mensaje}</AlertDescription>
                 </Alert>
               ) : null}
-              {detalle.reclamacion_abierta ? (
-                <Alert variant="destructive">
+              {reclamacionesAbiertas.map((item) => (
+                <Alert key={item.id} variant="destructive">
                   <AlertDescription>
-                    Reclamación abierta: {detalle.reclamacion_abierta.categoria_etiqueta}. {detalle.reclamacion_abierta.motivo}
+                    Reclamación abierta ({item.lado === "proveedor" ? "proveedor" : "cliente"}): {item.categoria_etiqueta}.{" "}
+                    {item.motivo}
                   </AlertDescription>
                 </Alert>
-              ) : null}
+              ))}
             </div>
           ) : null}
           {k !== "cancelado" ? (
@@ -201,9 +203,6 @@ export function ServicioDetalle({ servicioId, tecnicos = [], volverA }: Props) {
                 );
               })}
             </ol>
-          ) : null}
-          {leyenda && !asignar && !iniciar && !terminar && !informe ? (
-            <p className="ficha-etapas-leyenda">{leyenda}</p>
           ) : null}
           <div className="ficha-caso-intro">
             <h2 id="ficha-caso" className="ficha-kicker">
@@ -223,44 +222,59 @@ export function ServicioDetalle({ servicioId, tecnicos = [], volverA }: Props) {
             <div className="ficha-hecho">
               <span>Creado</span>
               <strong>{fechaDia(detalle.creado_en)}</strong>
-              {horaCorta(detalle.creado_en) ? <em>{horaCorta(detalle.creado_en)}</em> : null}
             </div>
           </div>
-          <div className="ficha-partes">
-            <Parte etiqueta="Cliente" nombre={detalle.cliente} />
-            <Parte etiqueta="Proveedor" nombre={detalle.proveedor} />
-            <Parte etiqueta="Técnico" nombre={detalle.tecnico} vacio="Sin asignar" />
-          </div>
-          {detalle.informe ? (
-            <div className="ficha-bloque">
-              <h3>Informe de servicio</h3>
-              <p className="ficha-bloque-meta">
-                {tituloTipoInforme(detalle.informe.tipo)}
-                {detalle.informe.detalle_pieza ? ` · Pieza: ${detalle.informe.detalle_pieza}` : ""}
-                {detalle.informe.fecha ? ` · ${fechaCorta(detalle.informe.fecha)}` : ""}
-              </p>
-              <p>{detalle.informe.descripcion}</p>
-            </div>
-          ) : null}
-          {detalle.calificaciones.length > 0 ? (
-            <div className="ficha-bloque">
-              <h3>Calificaciones</h3>
-              <div className="ficha-califs">
-                {detalle.calificaciones.map((c) => (
-                  <div key={c.id} className="ficha-calif">
-                    <span>
-                      {c.lado === "cliente" ? "Cliente" : "Proveedor"}
-                      {c.es_automatica ? " · automática" : ""}
-                    </span>
-                    <strong>
-                      <span className="ficha-estrellas">{estrellas(Number(c.valor))}</span> {Number(c.valor).toFixed(1)}
-                    </strong>
-                    {c.comentario ? <p>{c.comentario}</p> : null}
+          {detalle.informe || detalle.calificaciones.length > 0 ? (
+            <div
+              className={cn(
+                "ficha-bloques-fila",
+                detalle.informe && detalle.calificaciones.length > 0 && "ficha-bloques-fila--dos",
+              )}
+            >
+              {detalle.informe ? (
+                <div className="ficha-bloque">
+                  <h3>Informe de servicio</h3>
+                  <p className="ficha-bloque-meta">
+                    {tituloTipoInforme(detalle.informe.tipo)}
+                    {detalle.informe.detalle_pieza ? ` · Pieza: ${detalle.informe.detalle_pieza}` : ""}
+                    {detalle.informe.fecha ? ` · ${fechaCorta(detalle.informe.fecha)}` : ""}
+                  </p>
+                  <p>{detalle.informe.descripcion}</p>
+                </div>
+              ) : null}
+              {detalle.calificaciones.length > 0 ? (
+                <div className="ficha-bloque">
+                  <h3>Calificaciones</h3>
+                  <div className="ficha-califs">
+                    {detalle.calificaciones.map((c) => (
+                      <div key={c.id} className="ficha-calif">
+                        <span>{c.lado === "cliente" ? "Cliente" : "Proveedor"}</span>
+                        <strong>
+                          <span className="ficha-estrellas">{estrellas(Number(c.valor))}</span>{" "}
+                          {Number(c.valor).toFixed(1)}
+                        </strong>
+                        {c.comentario ? <p>{c.comentario}</p> : null}
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                </div>
+              ) : null}
             </div>
           ) : null}
+          <div className="ficha-hechos ficha-hechos-partes" aria-label="Participantes">
+            <div className="ficha-hecho">
+              <span>Cliente</span>
+              <strong>{detalle.cliente}</strong>
+            </div>
+            <div className="ficha-hecho">
+              <span>Proveedor</span>
+              <strong>{detalle.proveedor}</strong>
+            </div>
+            <div className="ficha-hecho">
+              <span>Técnico</span>
+              <strong>{detalle.tecnico || "Sin asignar"}</strong>
+            </div>
+          </div>
         </section>
 
         {hayHerramientas ? (
@@ -330,37 +344,6 @@ function Herramienta({ titulo, defaultOpen = true, children }: { titulo: string;
       </CollapsibleContent>
     </Collapsible>
   );
-}
-
-function Parte({ etiqueta, nombre, vacio = "—" }: { etiqueta: string; nombre: string | null; vacio?: string }) {
-  return (
-    <div className="ficha-parte">
-      {nombre ? <Avatar nombre={nombre} /> : <span className="ficha-parte-hueco">?</span>}
-      <div className="ficha-parte-textos">
-        <span className="ficha-parte-rol">{etiqueta}</span>
-        <strong>{nombre || vacio}</strong>
-      </div>
-    </div>
-  );
-}
-
-function leyendaAvance(rol: string, estado: string, tecnico: string | null): string {
-  const cliente = rol === "cliente";
-  if (estado === "cancelado") return "La cotización aceptada se conserva como antecedente.";
-  if (estado === "cerrado") return "El informe quedó registrado. Las calificaciones ya no se cambian.";
-  if (estado === "pendiente" && !tecnico) {
-    return cliente ? "El proveedor asigna un técnico de su perfil." : "Asigna un técnico de este perfil para poder iniciar.";
-  }
-  if (estado === "pendiente") {
-    return cliente ? "El técnico asignado puede iniciar el trabajo en sitio." : "Inicia el trabajo cuando estés en el sitio.";
-  }
-  if (estado === "en_curso") {
-    return cliente ? "El técnico está en el sitio." : "Cuando termines en sitio, cierra el trabajo para pasar al informe.";
-  }
-  if (esPendienteInforme(estado)) {
-    return cliente ? "Falta el informe de servicio para cerrar." : "Registra el informe. Al hacerlo, el servicio se cierra.";
-  }
-  return "";
 }
 
 function FormAsignar({
@@ -627,8 +610,7 @@ function puedeCancelar(rol: string, estado: string) {
   return (rol === "cliente" || rol === "admin_proveedor" || rol === "tecnico") && (estado === "pendiente" || estado === "en_curso");
 }
 
-function puedeReclamar(rol: string, estado: string, abierta: ServicioDetalleDatos["reclamacion_abierta"]) {
-  if (abierta) return false;
+function puedeReclamar(rol: string, estado: string) {
   return (rol === "cliente" || rol === "admin_proveedor") && estado !== "cerrado" && estado !== "cancelado";
 }
 
