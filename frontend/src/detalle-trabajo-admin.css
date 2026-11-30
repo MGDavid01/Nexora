@@ -1093,6 +1093,7 @@
 }
 
 .marco-admin .vista-detalle-caso .btn-ficha-perfil,
+.marco-admin .vista-detalle-caso .ficha-caso-btn-mapa,
 .marco-admin .vista-detalle-caso .ficha-caso-btn-marcas {
   border-color: var(--hub-line, var(--borde)) !important;
   background: var(--hub-surface, var(--superficie)) !important;
@@ -1100,13 +1101,15 @@
 }
 
 .marco-admin .vista-detalle-caso .btn-ficha-perfil:hover,
+.marco-admin .vista-detalle-caso .ficha-caso-btn-mapa:hover,
 .marco-admin .vista-detalle-caso .ficha-caso-btn-marcas:hover:not(:disabled) {
   background: var(--hub-accent-soft, #e4eef6) !important;
   border-color: var(--hub-accent, var(--cerulean)) !important;
   color: var(--hub-accent-ink, #1f4b70) !important;
 }
 
-.marco-admin .vista-detalle-caso .btn-ficha-perfil {
+.marco-admin .vista-detalle-caso .btn-ficha-perfil,
+.marco-admin .vista-detalle-caso .ficha-caso-btn-mapa {
   flex: none;
 }
 
@@ -1446,6 +1449,52 @@
   gap: 2px;
   font-size: 13px;
   line-height: 1.45;
+}
+
+.marco-admin .vista-detalle-caso .ficha-crm-seccion-cab--con-estado.ficha-crm-seccion-cab {
+  cursor: default;
+}
+
+.marco-admin .vista-detalle-caso .ficha-crm-seccion-cab-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--hub-ink, var(--texto));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.marco-admin .vista-detalle-caso .ficha-crm-seccion-cab-toggle > span:first-child {
+  color: var(--hub-faint, var(--texto-suave));
+  width: 12px;
+  flex: none;
+}
+
+.vista-detalle-caso .ficha-caso-proveedor-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.modal-cotizacion .cotizacion-selector {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.modal-cotizacion .cotizacion-selector-centro {
+  flex: 1;
+  min-width: 0;
 }
 
 .vista-detalle-caso .ficha-caso-doc {

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ChevronLeftIcon, ChevronRightIcon, FlagIcon, UserRoundIcon } from "lucide-react";
+import { ChevronLeftIcon, ChevronRightIcon, FlagIcon, MapPinIcon, UserRoundIcon } from "lucide-react";
 import { LuTriangleAlert } from "react-icons/lu";
 import { cn } from "cn";
 import { useAdminTopbarContexto } from "../admin/AdminTopbar";
@@ -18,6 +18,7 @@ import {
   type FeedbackMarcaCasoModal,
 } from "../trabajos-expediente-formularios";
 import { BarraScroll } from "../components/BarraScroll";
+import { MapaCaso } from "./MapaCaso";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
@@ -235,7 +236,9 @@ function FichaCaso({
   const etapa = inferirEtapa(expediente);
   const reclTexto = textoReclamacion(expediente);
   const ubicacion = lineasUbicacion(solicitud.ubicacion);
+  const direccionMapa = ubicacion.length > 0 ? ubicacion.join(", ") : "Sin ubicación registrada";
   const [marcaAbierta, setMarcaAbierta] = useState(false);
+  const [mapaAbierto, setMapaAbierto] = useState(false);
   const [cuentas, setCuentas] = useState<UsuarioLista[]>([]);
 
   useEffect(() => {
@@ -283,7 +286,32 @@ function FichaCaso({
           <p className="ficha-caso-descripcion">{solicitud.descripcion}</p>
         </SeccionColapsable>
 
-        <SeccionColapsable titulo="Ubicación" abierta>
+        <SeccionColapsable
+          titulo="Ubicación"
+          abierta
+          extra={
+            ubicacion.length > 0 ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon-sm"
+                    className="btn-ficha-perfil ficha-caso-btn-mapa"
+                    aria-label="Ver mapa"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setMapaAbierto(true);
+                    }}
+                  >
+                    <MapPinIcon className="size-4" aria-hidden />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">Ver mapa</TooltipContent>
+              </Tooltip>
+            ) : null
+          }
+        >
           {ubicacion.length > 0 ? (
             <p className="ficha-caso-direccion">
               {ubicacion.map((linea) => (
@@ -370,6 +398,17 @@ function FichaCaso({
         onCerrar={() => setMarcaAbierta(false)}
         onActualizado={onActualizado}
       />
+      {mapaAbierto ? (
+        <Dialog open={mapaAbierto} onOpenChange={setMapaAbierto}>
+          <DialogContent className="sm:max-w-xl" showCloseButton>
+            <DialogHeader>
+              <DialogTitle>Ubicación del servicio</DialogTitle>
+              <DialogDescription>{direccionMapa}</DialogDescription>
+            </DialogHeader>
+            <MapaCaso direccion={direccionMapa} />
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </div>
   );
 }
@@ -718,9 +757,8 @@ function PestaniaServicio({
               <strong>{servicio.proveedor}</strong>
               <EnlaceFichaPerfil cuentaId={cuentaProveedorId} etiqueta={servicio.proveedor} />
             </div>
-            <span className="ficha-crm-caso-meta">
-              {etiquetaEstado(servicio.estado)}
-              {servicio.tecnico ? ` · Técnico: ${servicio.tecnico}` : " · Sin técnico asignado"}
+            <span className="ficha-crm-caso-meta ficha-caso-proveedor-meta">
+              {servicio.tecnico ? `Técnico: ${servicio.tecnico}` : "Sin técnico asignado"}
             </span>
           </div>
         </div>
@@ -938,10 +976,25 @@ function SeccionColapsable({
       )}
     >
       {colapsable ? (
-        <button type="button" className="ficha-crm-seccion-cab" aria-expanded={abierto} onClick={() => setAbierto((v) => !v)}>
-          <span aria-hidden>{abierto ? "▾" : "▸"}</span>
-          <span>{titulo}</span>
-        </button>
+        extra ? (
+          <div className="ficha-crm-seccion-cab ficha-crm-seccion-cab--con-estado">
+            <button
+              type="button"
+              className="ficha-crm-seccion-cab-toggle"
+              aria-expanded={abierto}
+              onClick={() => setAbierto((v) => !v)}
+            >
+              <span aria-hidden>{abierto ? "▾" : "▸"}</span>
+              <span>{titulo}</span>
+            </button>
+            <div className="ficha-crm-seccion-cab-extra">{extra}</div>
+          </div>
+        ) : (
+          <button type="button" className="ficha-crm-seccion-cab" aria-expanded={abierto} onClick={() => setAbierto((v) => !v)}>
+            <span aria-hidden>{abierto ? "▾" : "▸"}</span>
+            <span>{titulo}</span>
+          </button>
+        )
       ) : (
         <div className={cn("ficha-crm-seccion-cab ficha-crm-seccion-cab--fija", extra && "ficha-crm-seccion-cab--con-estado")}>
           <span className="ficha-crm-seccion-cab-titulo">{titulo}</span>
