@@ -200,6 +200,24 @@
   gap: 16px;
 }
 
+.mapa-caso {
+  height: 320px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.mapa-caso .leaflet-container {
+  height: 100%;
+  width: 100%;
+}
+
+.mapa-caso-nota {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--texto-suave);
+}
+
 .vista-detalle-caso .lista-detalle {
   margin: 0;
   padding: 0;

@@ -23,7 +23,7 @@ import { obtenerTableroAdmin, type InicioAdmin, type SerieAltas, type SerieComis
 import "../tablero-admin.css";
 
 type Escena = "operacion" | "comunidad";
-type Tono = "acento" | "info" | "ok" | "medio" | "alto" | "critico" | "neutro";
+export type Tono = "acento" | "info" | "ok" | "medio" | "alto" | "critico" | "neutro";
 
 const ETIQUETAS = ["1", "5", "10", "15", "20", "25", "30"];
 const CEROS = Array.from({ length: 30 }, () => 0);
@@ -625,18 +625,20 @@ function Tile({ icono, tono, etiqueta, valor }: { icono: ReactNode; tono: Tono; 
   );
 }
 
-function GraficaArea({
+export function GraficaArea({
   serie,
   etiquetas,
   tono,
   formato,
   etiqueta,
+  rotuloPunto,
 }: {
   serie: number[];
   etiquetas: string[];
   tono: "acento" | "ok";
   formato: (valor: number) => string;
   etiqueta: string;
+  rotuloPunto?: (indice: number) => string;
 }) {
   const id = useId();
   const caja = useRef<HTMLDivElement>(null);
@@ -713,7 +715,7 @@ function GraficaArea({
           }}
         >
           <strong>{formato(valores[hover])}</strong>
-          <span>Día {hover + 1}</span>
+          <span>{rotuloPunto ? rotuloPunto(hover) : `Día ${hover + 1}`}</span>
         </div>
       ) : null}
       <div className="grafica-dias" aria-hidden="true">
@@ -725,7 +727,7 @@ function GraficaArea({
   );
 }
 
-function Anillo({
+export function Anillo({
   segmentos,
   centroValor,
   centroEtiqueta,
@@ -748,11 +750,11 @@ function Anillo({
         <circle className="anillo-fondo" cx="55" cy="55" r={r} />
         {segmentos
           .filter((s) => s.valor > 0)
-          .map((s) => {
+          .map((s, indice) => {
             const fraccion = s.valor / total;
             const trazo = (
               <circle
-                key={s.tono}
+                key={`${s.tono}-${indice}`}
                 className="anillo-seg"
                 data-tono={s.tono}
                 cx="55"

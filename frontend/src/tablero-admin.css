@@ -796,6 +796,8 @@
 .mini-stat[data-tono="medio"] { border-left-color: var(--dash-medio); }
 .mini-stat[data-tono="alto"] { border-left-color: var(--dash-alto); }
 .mini-stat[data-tono="critico"] { border-left-color: var(--dash-critico); }
+.mini-stat[data-tono="acento"] { border-left-color: var(--dash-acento); }
+.mini-stat[data-tono="neutro"] { border-left-color: var(--dash-neutro); }
 
 .mini-stat span {
   color: var(--dash-suave);
@@ -843,6 +845,10 @@
 .anillo-seg[data-tono="ok"] { stroke: var(--dash-ok); }
 .anillo-seg[data-tono="critico"] { stroke: var(--dash-critico); }
 .anillo-seg[data-tono="info"] { stroke: var(--dash-info); }
+.anillo-seg[data-tono="acento"] { stroke: var(--dash-acento); }
+.anillo-seg[data-tono="medio"] { stroke: var(--dash-medio); }
+.anillo-seg[data-tono="alto"] { stroke: var(--dash-alto); }
+.anillo-seg[data-tono="neutro"] { stroke: var(--dash-neutro); }
 
 .anillo-centro {
   position: absolute;

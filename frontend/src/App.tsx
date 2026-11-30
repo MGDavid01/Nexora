@@ -22,7 +22,6 @@ import { HistorialProveedor, ServiciosProveedor } from "./paginas/proveedor/Serv
 import {
   CapturaCampo,
   EquipoProveedor,
-  MapaProveedor,
   ReportesProveedor,
 } from "./paginas/proveedor/EmpresaPerfil";
 import {
@@ -55,7 +54,7 @@ export function App() {
         <Route path="/proveedor/historial" element={<SoloLugar lugares={["administrativo"]}><HistorialProveedor /></SoloLugar>} />
         <Route path="/proveedor/historial/:servicioId" element={<SoloLugar lugares={["administrativo"]}><HistorialProveedor /></SoloLugar>} />
         <Route path="/proveedor/equipo" element={<SoloLugar lugares={["administrativo"]}><EquipoProveedor /></SoloLugar>} />
-        <Route path="/proveedor/mapa" element={<SoloLugar lugares={["administrativo"]}><MapaProveedor /></SoloLugar>} />
+        <Route path="/proveedor/mapa" element={<Navigate to="/proveedor/solicitudes" replace />} />
         <Route path="/proveedor/reportes" element={<SoloLugar lugares={["administrativo"]}><ReportesProveedor /></SoloLugar>} />
         <Route path="/proveedor/captura" element={<SoloLugar lugares={["tecnico"]}><CapturaCampo /></SoloLugar>} />
 

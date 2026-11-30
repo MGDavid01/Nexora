@@ -448,7 +448,11 @@ export function listarTrabajosAdmin(filtros: FiltrosTrabajosAdmin = {}) {
   return api<TrabajoLista[]>(`/api/v1/admin/trabajos${qs ? `?${qs}` : ""}`);
 }
 
-export type UbicacionTrabajo = Ubicacion & { id: string };
+export type UbicacionTrabajo = Ubicacion & {
+  id: string;
+  latitud?: number | string | null;
+  longitud?: number | string | null;
+};
 
 export type SolicitudTrabajo = {
   id: string;

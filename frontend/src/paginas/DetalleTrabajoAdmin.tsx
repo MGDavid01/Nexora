@@ -6,9 +6,11 @@ import { obtenerTrabajoAdmin, type ExpedienteTrabajo } from "../api";
 import { esPendienteInforme, tituloEstado } from "../utilidades/formato";
 import { Pastilla, type TonoPastilla } from "../vista-lista/VistaLista";
 import { tonoEstadoServicio } from "./flujo/servicio-ui";
+import { MapaCaso } from "./MapaCaso";
 import { FormCerrarReclamacion, FormMarcaCaso } from "../trabajos-expediente-formularios";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import "../tablero-admin.css";
@@ -217,6 +219,7 @@ const EscenaCaso = forwardRef<
     : null;
   const costoAceptado = cotizacionAceptada ? mxn.format(Number(cotizacionAceptada.costo_mxn)) : "—";
   const [indiceCot, setIndiceCot] = useState(0);
+  const [mapaAbierto, setMapaAbierto] = useState(false);
   const indiceActual =
     cotizaciones.length === 0 ? 0 : Math.min(Math.max(indiceCot, 0), cotizaciones.length - 1);
   const cotizacionActual = cotizaciones[indiceActual] ?? null;
@@ -263,6 +266,9 @@ const EscenaCaso = forwardRef<
         <section className="card" aria-labelledby="titulo-solicitante">
           <div className="card-cab">
             <h2 id="titulo-solicitante">Solicitante</h2>
+            <Button type="button" variant="outline" size="sm" onClick={() => setMapaAbierto(true)}>
+              Ver mapa
+            </Button>
           </div>
           <dl className="detalle-datos">
             <div>
@@ -439,6 +445,22 @@ const EscenaCaso = forwardRef<
           )}
         </section>
       </div>
+
+      {mapaAbierto ? (
+        <Dialog open={mapaAbierto} onOpenChange={setMapaAbierto}>
+          <DialogContent className="sm:max-w-xl" showCloseButton>
+            <DialogHeader>
+              <DialogTitle>Ubicación del servicio</DialogTitle>
+              <DialogDescription>{direccion}</DialogDescription>
+            </DialogHeader>
+            <MapaCaso
+              direccion={direccion}
+              lat={solicitud.ubicacion?.latitud}
+              lng={solicitud.ubicacion?.longitud}
+            />
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </section>
   );
 });
