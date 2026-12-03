@@ -75,7 +75,7 @@ export function AdminTopbarIzq({ lugarPorDefecto }: { lugarPorDefecto: string })
       {hayVolver ? <div className="admin-topbar-volver">{ctx?.volver}</div> : null}
       {lugar ? (
         <div className="admin-topbar-lugar-bloque">
-          <p className="admin-topbar-lugar">{lugar}</p>
+          <h1 className="admin-topbar-lugar">{lugar}</h1>
           {subtitulo ? <p className="admin-topbar-sub">{subtitulo}</p> : null}
         </div>
       ) : null}

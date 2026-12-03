@@ -48,6 +48,7 @@ function rutaListadoUsuarios(cuenta: UsuarioLista | null): string {
   if (cuenta.tipo_cuenta === "administrador") return "/admin/usuarios/administradores";
   if (cuenta.tipo_cuenta === "empresa" || cuenta.tipo_cuenta === "proveedor") return "/admin/usuarios/empresas";
   if (cuenta.perfil_tipo === "empresa") return "/admin/usuarios/empresas";
+  if (cuenta.tipo_cuenta === "cliente") return "/admin/usuarios/clientes";
   return "/admin/usuarios/negocios";
 }
 

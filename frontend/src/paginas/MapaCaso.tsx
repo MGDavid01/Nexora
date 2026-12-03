@@ -42,10 +42,13 @@ export function MapaCaso({
   direccion,
   lat,
   lng,
+  ilustrativo = false,
 }: {
   direccion: string;
   lat?: number | string | null;
   lng?: number | string | null;
+  /** Sin zoom ni teclado: el mapa es ilustración, no un widget anidado. */
+  ilustrativo?: boolean;
 }) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
@@ -107,10 +110,20 @@ export function MapaCaso({
     const instancia = L.map(contenedor.current, {
       center: TIJUANA,
       zoom: 12,
-      zoomControl: true,
-      attributionControl: true,
+      zoomControl: !ilustrativo,
+      attributionControl: !ilustrativo,
+      dragging: !ilustrativo,
+      keyboard: !ilustrativo,
+      scrollWheelZoom: !ilustrativo,
+      doubleClickZoom: !ilustrativo,
+      boxZoom: !ilustrativo,
+      touchZoom: !ilustrativo,
     });
     L.tileLayer(TESELA, { attribution: ATRIBUCION, maxZoom: 19 }).addTo(instancia);
+    if (ilustrativo) {
+      instancia.getContainer().tabIndex = -1;
+      instancia.getContainer().setAttribute("aria-hidden", "true");
+    }
     mapa.current = instancia;
 
     const resize = () => instancia.invalidateSize();
@@ -125,21 +138,32 @@ export function MapaCaso({
       mapa.current = null;
       marcador.current = null;
     };
-  }, []);
+  }, [ilustrativo]);
 
   useEffect(() => {
     const instancia = mapa.current;
     if (!instancia || !punto) return;
     if (marcador.current) marcador.current.remove();
-    const m = L.marker([punto.lat, punto.lng], { icon: pinIcon() }).addTo(instancia);
-    m.bindPopup(contenidoTexto(direccion || "Ubicación del servicio")).openPopup();
+    const m = L.marker([punto.lat, punto.lng], {
+      icon: pinIcon(),
+      keyboard: !ilustrativo,
+      interactive: !ilustrativo,
+    }).addTo(instancia);
+    if (!ilustrativo) {
+      m.bindPopup(contenidoTexto(direccion || "Ubicación del servicio")).openPopup();
+    }
     marcador.current = m;
     instancia.flyTo([punto.lat, punto.lng], 15, { duration: 0.45 });
-  }, [punto, direccion]);
+  }, [punto, direccion, ilustrativo]);
 
   return (
     <div className="mapa-caso-envoltura">
-      <div ref={contenedor} className="mapa-caso" role="img" aria-label="Mapa de la ubicación del servicio" />
+      <div
+        ref={contenedor}
+        className="mapa-caso"
+        role={ilustrativo ? undefined : "region"}
+        aria-label={ilustrativo ? undefined : "Mapa de la ubicación del servicio"}
+      />
       <p className="mapa-caso-nota">{nota}</p>
     </div>
   );

@@ -58,8 +58,8 @@ type AvisoVista = { tono: "info" | "ok" | "error"; texto: string };
 const COLUMNAS_DISPOSITIVO: ColumnaLista<ColDispositivo>[] = [
   { id: "dispositivo", etiqueta: "Dispositivo", ancho: "27%" },
   { id: "estatus", etiqueta: "Estatus", ancho: "17%" },
-  { id: "conexion", etiqueta: "Conexión", ancho: "13%" },
-  { id: "asignado", etiqueta: "Asignado a", ancho: "18%" },
+  { id: "conexion", etiqueta: "Conexión", ancho: "13%", ocultaMovil: true },
+  { id: "asignado", etiqueta: "Asignado a", ancho: "18%", ocultaMovil: true },
   { id: "acciones", etiqueta: "Acciones", ordenable: false, ancho: "25%" },
 ];
 
@@ -332,13 +332,13 @@ export function DispositivosAdmin() {
                 <td>
                   <Pastilla tono={tonoEstatus(d.estatus)}>{etiquetaEstatus(d.estatus)}</Pastilla>
                 </td>
-                <td>
+                <td className="vl-col-movil-oculta">
                   <Pastilla tono={d.online ? "positiva" : "alerta"}>
                     {d.online ? "En línea" : "Fuera de línea"}
                   </Pastilla>
                 </td>
-                <td>{asignadoA(d) ?? <Ausente />}</td>
-                <td>
+                <td className="vl-col-movil-oculta">{asignadoA(d) ?? <Ausente />}</td>
+                <td className="vl-col-acciones">
                   <AccionesFila>
                     <BotonTexto onClick={() => abrirAsignar(d)}>
                       {d.estatus === "pool" ? "Asignar" : "Reasignar"}

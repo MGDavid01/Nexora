@@ -403,7 +403,8 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 0;
+  min-height: 44px;
+  padding: 8px 4px;
   border: 0;
   border-radius: 0;
   background: none;
@@ -520,9 +521,10 @@
 
 .vl-acciones {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
-  white-space: nowrap;
+  gap: 4px 8px;
+  white-space: normal;
 }
 
 .vl-derecha > .vl-acciones {
@@ -676,10 +678,15 @@
 }
 
 .vista-lista .vl-btn-texto {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: auto;
-  padding: 0;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 10px 12px;
   border: 0;
-  border-radius: 0;
+  border-radius: 8px;
   background: none;
   color: var(--vl-accent);
   font: inherit;
@@ -764,6 +771,67 @@
 }
 
 @media (max-width: 760px) {
+  .vista-lista .vl-tabla col.vl-col-movil-oculta {
+    width: 0 !important;
+  }
+
+  .vl-tabla .vl-col-movil-oculta {
+    display: none !important;
+  }
+
+  .vista-lista-sesion .vl-scroll {
+    overflow-x: hidden;
+  }
+
+  .vista-lista .vl-tabla:has(.vl-col-acciones) {
+    table-layout: auto;
+  }
+
+  .vista-lista .vl-tabla:has(.vl-col-acciones) thead {
+    display: none;
+  }
+
+  .vista-lista .vl-tabla:has(.vl-col-acciones),
+  .vista-lista .vl-tabla:has(.vl-col-acciones) tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .vista-lista .vl-tabla:has(.vl-col-acciones) tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--vl-line);
+  }
+
+  .vista-lista .vl-tabla:has(.vl-col-acciones) td {
+    border: 0;
+    padding: 0;
+    overflow: visible;
+    width: auto !important;
+  }
+
+  .vista-lista .vl-tabla:has(.vl-col-acciones) td:first-child {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .vista-lista .vl-tabla:has(.vl-col-acciones) td:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  .vista-lista .vl-tabla:has(.vl-col-acciones) td.vl-col-acciones {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .vista-lista .vl-tabla:has(.vl-col-acciones) .vl-acciones {
+    flex-wrap: wrap;
+  }
+
   .vl-kpis {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

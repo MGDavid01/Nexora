@@ -1,5 +1,6 @@
-import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PlusIcon } from "lucide-react";
+import { cn } from "cn";
 import { useNavigate } from "react-router-dom";
 import {
   altaEquipo,
@@ -59,13 +60,25 @@ import "./cliente-lista.css";
 
 const CATEGORIAS_SUGERIDAS = ["Soporte técnico", "Redes", "Software", "Hardware", "Ciberseguridad"];
 
+const PASOS_PUBLICAR: { id: string; etiqueta: string }[] = [
+  { id: "detalle", etiqueta: "Detalle" },
+  { id: "equipos", etiqueta: "Equipos" },
+  { id: "ubicacion", etiqueta: "Ubicación" },
+];
+
+const AYUDA_PUBLICAR = [
+  "Título, descripción y categoría del soporte.",
+  "Vincula equipos activos o registra uno nuevo.",
+  "Marca el punto en el mapa y confirma la dirección.",
+];
+
 type ColSolicitud = "solicitud" | "estado" | "categoria" | "creada" | "acciones";
 
 const COLUMNAS: ColumnaLista<ColSolicitud>[] = [
   { id: "estado", etiqueta: "Estado", ancho: "13%" },
   { id: "solicitud", etiqueta: "Solicitud", ancho: "32%" },
-  { id: "categoria", etiqueta: "Categoría", ancho: "16%" },
-  { id: "creada", etiqueta: "Creada", ancho: "17%", alinear: "derecha" },
+  { id: "categoria", etiqueta: "Categoría", ancho: "16%", ocultaMovil: true },
+  { id: "creada", etiqueta: "Creada", ancho: "17%", alinear: "derecha", ocultaMovil: true },
   { id: "acciones", etiqueta: "Acciones", ancho: "22%", ordenable: false },
 ];
 
@@ -223,9 +236,9 @@ export function SolicitudesCliente() {
                         }
                       />
                     </td>
-                    <td>{s.categoria}</td>
-                    <td className="vl-derecha"><CeldaFecha iso={s.creado_en} /></td>
-                    <td>
+                    <td className="vl-col-movil-oculta">{s.categoria}</td>
+                    <td className="vl-derecha vl-col-movil-oculta"><CeldaFecha iso={s.creado_en} /></td>
+                    <td className="vl-col-acciones">
                       {abierta ? (
                         <AccionesFila>
                           <BotonTexto onClick={() => navigate(`/cliente/solicitudes/${s.id}`)}>Cotizaciones</BotonTexto>
@@ -283,6 +296,8 @@ function PublicarSolicitudDialog({
 }) {
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
+  const [paso, setPaso] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
   const [dirigida, setDirigida] = useState("");
   const [calle, setCalle] = useState("");
   const [colonia, setColonia] = useState("");
@@ -298,6 +313,7 @@ function PublicarSolicitudDialog({
     if (!abierto) {
       setError("");
       setEnviando(false);
+      setPaso(0);
       setDirigida("");
       setCalle("");
       setColonia("");
@@ -326,8 +342,28 @@ function PublicarSolicitudDialog({
     setCp(direccion.cp.replace(/\D/g, "").slice(0, 5));
   }
 
+  function onSiguiente() {
+    if (!formRef.current) return;
+    const msg = errorPasoPublicar(paso, formRef.current);
+    if (msg) {
+      setError(msg);
+      return;
+    }
+    setError("");
+    setPaso((actual) => Math.min(actual + 1, PASOS_PUBLICAR.length - 1));
+  }
+
   async function onSubmit(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
+    if (paso < PASOS_PUBLICAR.length - 1) {
+      onSiguiente();
+      return;
+    }
+    const msg = errorPasoPublicar(paso, evento.currentTarget);
+    if (msg) {
+      setError(msg);
+      return;
+    }
     setError("");
     const fd = new FormData(evento.currentTarget);
     setEnviando(true);
@@ -362,31 +398,55 @@ function PublicarSolicitudDialog({
       >
         <DialogHeader className="gap-1 border-b px-6 py-5">
           <DialogTitle>Nueva solicitud</DialogTitle>
-          <DialogDescription>
-            Describe el soporte. Puedes registrar un equipo (nace activo) y luego vincular los activos a esta
-            solicitud.
-          </DialogDescription>
+          <DialogDescription>{AYUDA_PUBLICAR[paso]}</DialogDescription>
+          <IndicadorPasosPublicar pasos={PASOS_PUBLICAR} actual={paso} />
         </DialogHeader>
-        <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => void onSubmit(e)}>
+        <form
+          ref={formRef}
+          className="flex min-h-0 flex-1 flex-col"
+          noValidate
+          onSubmit={(e) => void onSubmit(e)}
+        >
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             <FieldGroup>
+              <SeccionPublicar visible={paso === 0}>
               <Field>
                 <FieldLabel htmlFor="sol-titulo">Título</FieldLabel>
-                <Input id="sol-titulo" name="titulo" required maxLength={120} />
+                <Input id="sol-titulo" name="titulo" maxLength={120} />
               </Field>
               <Field>
                 <FieldLabel htmlFor="sol-descripcion">Descripción</FieldLabel>
-                <Textarea id="sol-descripcion" name="descripcion" required rows={4} />
+                <Textarea id="sol-descripcion" name="descripcion" rows={4} />
               </Field>
               <Field>
                 <FieldLabel htmlFor="sol-categoria">Categoría</FieldLabel>
-                <Input id="sol-categoria" name="categoria" list="categorias-nexora" required />
+                <Input id="sol-categoria" name="categoria" list="categorias-nexora" />
                 <datalist id="categorias-nexora">
                   {CATEGORIAS_SUGERIDAS.map((c) => (
                     <option key={c} value={c} />
                   ))}
                 </datalist>
               </Field>
+              {proveedores.length > 0 ? (
+                <Field>
+                  <FieldLabel htmlFor="sol-dirigida">Solicitar para (opcional)</FieldLabel>
+                  <Select value={dirigida || "__abierto"} onValueChange={(v) => setDirigida(v === "__abierto" ? "" : v)}>
+                    <SelectTrigger id="sol-dirigida" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="__abierto">Mercado abierto</SelectItem>
+                      {proveedores.map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          Proveedor de «{p.titulo}»
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+              ) : null}
+              </SeccionPublicar>
+              <SeccionPublicar visible={paso === 1}>
               <FieldSet>
                 <FieldLegend>Equipos a vincular</FieldLegend>
                 <p className="ayuda">
@@ -458,29 +518,13 @@ function PublicarSolicitudDialog({
                   </div>
                 </Field>
               </FieldSet>
-              {proveedores.length > 0 ? (
-                <Field>
-                  <FieldLabel htmlFor="sol-dirigida">Solicitar para (opcional)</FieldLabel>
-                  <Select value={dirigida || "__abierto"} onValueChange={(v) => setDirigida(v === "__abierto" ? "" : v)}>
-                    <SelectTrigger id="sol-dirigida" className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="__abierto">Mercado abierto</SelectItem>
-                      {proveedores.map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          Proveedor de «{p.titulo}»
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              ) : null}
+              </SeccionPublicar>
+              <SeccionPublicar visible={paso === 2}>
               <FieldSet>
                 <FieldLegend>Ubicación del servicio</FieldLegend>
                 <Field>
                   <FieldLabel>Ubicación en el mapa</FieldLabel>
-                  <MapaUbicacion onSeleccionar={aplicarDireccion} />
+                  <MapaUbicacion activo={paso === 2} onSeleccionar={aplicarDireccion} />
                   <p className="ayuda">
                     Toca cualquier punto o usa “Mi ubicación”. Puedes arrastrar el pin; la dirección se autocompleta y
                     puedes ajustarla.
@@ -491,7 +535,6 @@ function PublicarSolicitudDialog({
                   <Input
                     id="sol-calle"
                     name="calle_numero"
-                    required
                     autoComplete="off"
                     value={calle}
                     onChange={(e) => setCalle(e.target.value)}
@@ -502,7 +545,6 @@ function PublicarSolicitudDialog({
                   <Input
                     id="sol-colonia"
                     name="colonia"
-                    required
                     autoComplete="off"
                     value={colonia}
                     onChange={(e) => setColonia(e.target.value)}
@@ -514,7 +556,6 @@ function PublicarSolicitudDialog({
                     <Input
                       id="sol-ciudad"
                       name="ciudad"
-                      required
                       autoComplete="off"
                       value={ciudad}
                       onChange={(e) => setCiudad(e.target.value)}
@@ -525,7 +566,6 @@ function PublicarSolicitudDialog({
                     <Input
                       id="sol-estado"
                       name="estado"
-                      required
                       autoComplete="off"
                       value={estado}
                       onChange={(e) => setEstado(e.target.value)}
@@ -537,7 +577,6 @@ function PublicarSolicitudDialog({
                   <Input
                     id="sol-cp"
                     name="codigo_postal"
-                    required
                     inputMode="numeric"
                     maxLength={5}
                     placeholder="22000"
@@ -547,6 +586,7 @@ function PublicarSolicitudDialog({
                   />
                 </Field>
               </FieldSet>
+              </SeccionPublicar>
               {error ? (
                 <Alert variant="destructive">
                   <AlertDescription>{error}</AlertDescription>
@@ -555,17 +595,93 @@ function PublicarSolicitudDialog({
             </FieldGroup>
           </div>
           <DialogFooter>
-            <Button type="button" variant="ghost" onClick={onCerrar} disabled={enviando}>
-              Cancelar
-            </Button>
-            <Button type="submit" disabled={enviando}>
-              {enviando ? "Publicando…" : "Publicar"}
-            </Button>
+            {paso > 0 ? (
+              <Button type="button" variant="ghost" onClick={() => setPaso((actual) => actual - 1)} disabled={enviando}>
+                Atrás
+              </Button>
+            ) : (
+              <Button type="button" variant="ghost" onClick={onCerrar} disabled={enviando}>
+                Cancelar
+              </Button>
+            )}
+            {paso < PASOS_PUBLICAR.length - 1 ? (
+              <Button type="button" onClick={onSiguiente}>
+                Siguiente
+              </Button>
+            ) : (
+              <Button type="submit" disabled={enviando}>
+                {enviando ? "Publicando…" : "Publicar"}
+              </Button>
+            )}
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
   );
+}
+
+function IndicadorPasosPublicar({
+  pasos,
+  actual,
+}: {
+  pasos: { id: string; etiqueta: string }[];
+  actual: number;
+}) {
+  return (
+    <ol className="mt-3 flex items-center gap-2" aria-label="Pasos de la publicación">
+      {pasos.map((paso, indice) => {
+        const hecho = indice < actual;
+        const activo = indice === actual;
+        return (
+          <li
+            key={paso.id}
+            className="flex min-w-0 flex-1 items-center gap-2"
+            aria-current={activo ? "step" : undefined}
+          >
+            <span
+              className={cn(
+                "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-medium",
+                activo && "bg-primary text-primary-foreground",
+                hecho && "bg-primary/15 text-primary",
+                !activo && !hecho && "bg-muted text-muted-foreground",
+              )}
+            >
+              {indice + 1}
+            </span>
+            <span className={cn("truncate text-xs font-medium", activo ? "text-foreground" : "text-muted-foreground")}>
+              {paso.etiqueta}
+            </span>
+            {indice < pasos.length - 1 ? <span className="h-px min-w-4 flex-1 bg-border" aria-hidden /> : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function SeccionPublicar({ visible, children }: { visible: boolean; children: ReactNode }) {
+  return (
+    <div hidden={!visible} className={visible ? "flex flex-col gap-4" : undefined}>
+      {children}
+    </div>
+  );
+}
+
+function errorPasoPublicar(paso: number, formulario: HTMLFormElement): string {
+  const fd = new FormData(formulario);
+  if (paso === 0) {
+    if (!texto(fd.get("titulo"))) return "Escribe un título";
+    if (!texto(fd.get("descripcion"))) return "Escribe una descripción";
+    if (!texto(fd.get("categoria"))) return "Indica la categoría";
+  }
+  if (paso === 2) {
+    if (!texto(fd.get("calle_numero"))) return "Falta la calle y el número";
+    if (!texto(fd.get("colonia"))) return "Falta la colonia";
+    if (!texto(fd.get("ciudad"))) return "Falta la ciudad";
+    if (!texto(fd.get("estado"))) return "Falta el estado";
+    if (digitos(fd.get("codigo_postal")).length !== 5) return "El código postal debe tener 5 dígitos";
+  }
+  return "";
 }
 
 function opcionesConPresentes(

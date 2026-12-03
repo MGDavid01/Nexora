@@ -27,6 +27,7 @@ function esTabAcceso(valor: string | null): valor is TabAcceso {
 }
 
 function lugarFiltroDesdeRuta(pathname: string): LugarFiltro {
+  if (pathname.startsWith("/admin/usuarios/clientes")) return "clientes";
   if (pathname.startsWith("/admin/usuarios/negocios")) return "negocios";
   if (pathname.startsWith("/admin/usuarios/empresas")) return "empresas";
   if (pathname.startsWith("/admin/usuarios/administradores")) return "administradores";
@@ -81,7 +82,7 @@ export function UsuariosAdmin() {
     [],
   );
   useAdminTopbarAcciones(accionesTopbar);
-  useAdminTopbarSubtitulo("Padrón de negocios, empresas y administradores. Alta, sanciones y baja.");
+  useAdminTopbarSubtitulo("Padrón de clientes, negocios, empresas y administradores. Alta, sanciones y baja.");
 
   const perfiles = useMemo(() => agruparPerfiles(cuentas), [cuentas]);
 
@@ -239,6 +240,7 @@ export function UsuariosAdmin() {
                     onChange={(v) => setLugarFiltro(v as LugarFiltro)}
                     opciones={[
                       { valor: "todos", etiqueta: "Todos" },
+                      { valor: "clientes", etiqueta: "Clientes" },
                       { valor: "negocios", etiqueta: "Negocios" },
                       { valor: "empresas", etiqueta: "Empresas" },
                       { valor: "administradores", etiqueta: "Administradores" },
@@ -405,6 +407,7 @@ function seccionCuenta(cuenta: UsuarioLista): DestinoAlta {
   if (cuenta.tipo_cuenta === "administrador") return "administradores";
   if (cuenta.tipo_cuenta === "empresa" || cuenta.tipo_cuenta === "proveedor") return "empresas";
   if (cuenta.tipo_cuenta === "cliente" && cuenta.perfil_tipo === "empresa") return "empresas";
+  if (cuenta.tipo_cuenta === "cliente") return "clientes";
   return "negocios";
 }
 

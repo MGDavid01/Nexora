@@ -50,7 +50,7 @@ export function App() {
         <Route path="/proveedor/mapa" element={<Navigate to="/proveedor/solicitudes" replace />} />
         <Route path="/proveedor/captura" element={<SoloLugar lugares={["tecnico"]}><CapturaCampo /></SoloLugar>} />
 
-        <Route path="/admin/clientes" element={<Navigate to="/admin/usuarios/negocios" replace />} />
+        <Route path="/admin/clientes" element={<Navigate to="/admin/usuarios/clientes" replace />} />
         <Route path="/admin/proveedores" element={<Navigate to="/admin/usuarios/empresas" replace />} />
         <Route path="/admin/sanciones" element={<Navigate to="/admin/usuarios/empresas" replace />} />
         <Route path="/admin/solicitudes" element={<Navigate to="/admin/trabajos" replace />} />
@@ -58,7 +58,14 @@ export function App() {
         <Route path="/admin/servicios" element={<Navigate to="/admin/trabajos" replace />} />
         <Route path="/admin/calificaciones" element={<Navigate to="/admin/trabajos" replace />} />
         <Route path="/admin/reclamaciones" element={<Navigate to="/admin/trabajos" replace />} />
-        <Route path="/admin/usuarios/clientes" element={<Navigate to="/admin/usuarios/negocios" replace />} />
+        <Route
+          path="/admin/usuarios/clientes"
+          element={
+            <SoloAdministrador>
+              <UsuariosAdmin />
+            </SoloAdministrador>
+          }
+        />
         <Route path="/admin/usuarios/negocio" element={<Navigate to="/admin/usuarios/empresas" replace />} />
         <Route
           path="/admin/usuarios/negocios"

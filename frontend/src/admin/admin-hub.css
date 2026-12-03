@@ -240,6 +240,11 @@
   text-overflow: ellipsis;
 }
 
+.admin-topbar [data-sidebar="trigger"] {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 .admin-topbar-sub {
   margin: 0;
   max-width: 46rem;

@@ -94,7 +94,7 @@ export function MapaSolicitudes({
 
   return (
     <>
-      <div ref={contenedor} className="sol-mapa-lienzo" role="img" aria-label="Mapa de solicitudes en Tijuana" />
+      <div ref={contenedor} className="sol-mapa-lienzo" role="region" aria-label="Mapa de solicitudes en Tijuana" />
       <p className="sol-mapa-leyenda">
         <span className="sol-mapa-leyenda-muestra" />
         Solicitud

@@ -45,15 +45,15 @@ type ColServicioAccion = ColServicio | "accion";
 const COLUMNAS: ColumnaLista<ColServicio>[] = [
   { id: "estado", etiqueta: "Estado", ancho: "18%" },
   { id: "servicio", etiqueta: "Servicio", ancho: "40%" },
-  { id: "costo", etiqueta: "Costo", ancho: "18%", alinear: "derecha" },
-  { id: "creado", etiqueta: "Creado", ancho: "24%", alinear: "derecha" },
+  { id: "costo", etiqueta: "Costo", ancho: "18%", alinear: "derecha", ocultaMovil: true },
+  { id: "creado", etiqueta: "Creado", ancho: "24%", alinear: "derecha", ocultaMovil: true },
 ];
 
 const COLUMNAS_CON_ACCION: ColumnaLista<ColServicioAccion>[] = [
   { id: "estado", etiqueta: "Estado", ancho: "16%" },
   { id: "servicio", etiqueta: "Servicio", ancho: "34%" },
-  { id: "costo", etiqueta: "Costo", ancho: "14%", alinear: "derecha" },
-  { id: "creado", etiqueta: "Creado", ancho: "18%", alinear: "derecha" },
+  { id: "costo", etiqueta: "Costo", ancho: "14%", alinear: "derecha", ocultaMovil: true },
+  { id: "creado", etiqueta: "Creado", ancho: "18%", alinear: "derecha", ocultaMovil: true },
   { id: "accion", etiqueta: "Acción", ancho: "18%", ordenable: false },
 ];
 
@@ -354,10 +354,10 @@ function TablaServicios({
                       avatar={i.cliente ? { nombre: i.cliente } : undefined}
                     />
                   </td>
-                  <td className="vl-derecha">{dineroMxn(i.costo_mxn)}</td>
-                  <td className="vl-derecha"><CeldaFecha iso={i.creado_en} /></td>
+                  <td className="vl-derecha vl-col-movil-oculta">{dineroMxn(i.costo_mxn)}</td>
+                  <td className="vl-derecha vl-col-movil-oculta"><CeldaFecha iso={i.creado_en} /></td>
                   {conAccion ? (
-                    <td>
+                    <td className="vl-col-acciones">
                       {i.solicitud && onCotizar && i.estado === "por_cotizar" ? (
                         <AccionesFila>
                           <BotonTexto onClick={() => onCotizar(i.solicitud!)}>Cotizar</BotonTexto>

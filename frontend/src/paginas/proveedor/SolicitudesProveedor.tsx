@@ -6,16 +6,8 @@ import {
   mercadoProveedor,
   type Solicitud,
 } from "../../api";
-import {
-  AccionesFila,
-  AvisoLista,
-  BarraLista,
-  BotonTexto,
-  EstadoLista,
-  FiltroLista,
-  PieLista,
-  VistaLista,
-} from "../../vista-lista/VistaLista";
+import { AvisoLista, BarraLista, EstadoLista, FiltroLista, PieLista, VistaLista } from "../../vista-lista/VistaLista";
+import { Button } from "@/components/ui/button";
 import { coincideBusqueda, marcaTiempo, ordenarPor, useOrden } from "../../vista-lista/orden";
 import { fechaDia, horaCorta, tituloEstado } from "../../utilidades/formato";
 import { MapaSolicitudes, type PinSolicitud } from "./MapaSolicitudes";
@@ -32,6 +24,7 @@ export function SolicitudesProveedor() {
   const [busqueda, setBusqueda] = useState("");
   const [categoria, setCategoria] = useState("todas");
   const [seleccionada, setSeleccionada] = useState<string | null>(null);
+  const [porDenegar, setPorDenegar] = useState<string | null>(null);
   const orden = useOrden<ColSolicitud>("creada", "desc", ["creada"]);
 
   const recargar = useCallback(async () => {
@@ -120,6 +113,7 @@ export function SolicitudesProveedor() {
     try {
       await denegarSolicitudProveedor(s.id);
       setAviso("Solicitud denegada.");
+      setPorDenegar(null);
       setSeleccionada((actual) => (actual === s.id ? null : actual));
       await recargar();
     } catch (causa) {
@@ -200,12 +194,27 @@ export function SolicitudesProveedor() {
                         </span>
                       </span>
                     </button>
-                    <AccionesFila>
-                      <BotonTexto onClick={() => void aceptar(s)}>Aceptar</BotonTexto>
-                      <BotonTexto peligro onClick={() => void denegar(s)}>
-                        Denegar
-                      </BotonTexto>
-                    </AccionesFila>
+                    <div className="sol-mapa-acciones">
+                      <Button type="button" className="sol-mapa-aceptar" onClick={() => void aceptar(s)}>
+                        Aceptar
+                      </Button>
+                      {porDenegar === s.id ? (
+                        <div className="sol-mapa-confirmar-denegar">
+                          <p>¿Denegar esta solicitud? No volverá a tu mercado.</p>
+                          <Button type="button" variant="destructive" onClick={() => void denegar(s)}>
+                            Sí, denegar
+                          </Button>
+                          <Button type="button" variant="outline" onClick={() => setPorDenegar(null)}>
+                            No
+                          </Button>
+                        </div>
+                      ) : (
+                        <Button type="button" variant="outline" onClick={() => setPorDenegar(s.id)}>
+                          Denegar
+                        </Button>
+                      )}
+                    </div>
+                    <p className="sol-mapa-plazo">Si aceptas, cotiza en 24 h</p>
                     {s.id === seleccionada ? (
                       <div className="sol-mapa-detalle">
                         <dl>

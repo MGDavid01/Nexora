@@ -369,7 +369,7 @@ export function DetalleSolicitudCliente() {
         <section className="dsc-identidad">
           <div className="dsc-meta">
             <div className="dsc-meta-titulo">
-              <h1>{solicitud.titulo}</h1>
+              <h2>{solicitud.titulo}</h2>
               <Pastilla tono={tonoEstadoSolicitud(solicitud.estado)}>{tituloEstado(solicitud.estado)}</Pastilla>
             </div>
             <p className="dsc-ayuda">
@@ -382,12 +382,18 @@ export function DetalleSolicitudCliente() {
           </div>
           <div className="dsc-divisa" aria-hidden="true" />
           <div className="dsc-foto-zona">
-            <figure className="dsc-foto" aria-hidden="true">
+            <figure className="dsc-foto">
               {solicitud.ubicacion?.latitud != null && solicitud.ubicacion?.longitud != null ? (
-                <MapaCaso direccion={calle} lat={solicitud.ubicacion.latitud} lng={solicitud.ubicacion.longitud} />
+                <MapaCaso
+                  ilustrativo
+                  direccion={calle}
+                  lat={solicitud.ubicacion.latitud}
+                  lng={solicitud.ubicacion.longitud}
+                />
               ) : (
                 <PlanoMini etiqueta={`Plano de ${calle}`} />
               )}
+              <figcaption className="sr-only">Mapa de la ubicación del servicio</figcaption>
             </figure>
             <div>
               <p className="dsc-calle">{calle}</p>

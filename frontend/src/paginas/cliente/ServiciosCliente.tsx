@@ -54,15 +54,15 @@ type ColEquipo = "equipo" | "estado" | "acciones";
 const COLUMNAS_SERVICIO: ColumnaLista<ColServicio>[] = [
   { id: "estado", etiqueta: "Estado", ancho: "18%" },
   { id: "servicio", etiqueta: "Servicio", ancho: "40%" },
-  { id: "costo", etiqueta: "Costo", ancho: "20%", alinear: "derecha" },
-  { id: "creado", etiqueta: "Creado", ancho: "22%", alinear: "derecha" },
+  { id: "costo", etiqueta: "Costo", ancho: "20%", alinear: "derecha", ocultaMovil: true },
+  { id: "creado", etiqueta: "Creado", ancho: "22%", alinear: "derecha", ocultaMovil: true },
 ];
 
 const COLUMNAS_HISTORIAL: ColumnaLista<ColHistorial>[] = [
   { id: "estado", etiqueta: "Estado", ancho: "16%" },
   { id: "servicio", etiqueta: "Servicio", ancho: "40%" },
-  { id: "costo", etiqueta: "Costo", ancho: "20%", alinear: "derecha" },
-  { id: "fecha", etiqueta: "Fecha", ancho: "24%", alinear: "derecha" },
+  { id: "costo", etiqueta: "Costo", ancho: "20%", alinear: "derecha", ocultaMovil: true },
+  { id: "fecha", etiqueta: "Fecha", ancho: "24%", alinear: "derecha", ocultaMovil: true },
 ];
 
 const COLUMNAS_EQUIPO: ColumnaLista<ColEquipo>[] = [
@@ -192,8 +192,8 @@ export function ServiciosCliente() {
                     avatar={i.proveedor ? { nombre: i.proveedor } : undefined}
                   />
                 </td>
-                <td className="vl-derecha">{dineroMxn(i.costo_mxn)}</td>
-                <td className="vl-derecha"><CeldaFecha iso={i.creado_en} /></td>
+                <td className="vl-derecha vl-col-movil-oculta">{dineroMxn(i.costo_mxn)}</td>
+                <td className="vl-derecha vl-col-movil-oculta"><CeldaFecha iso={i.creado_en} /></td>
               </FilaLista>
             ))}
           </TablaLista>
@@ -311,8 +311,8 @@ export function HistorialCliente() {
                     avatar={i.proveedor ? { nombre: i.proveedor } : undefined}
                   />
                 </td>
-                <td className="vl-derecha">{dineroMxn(i.costo_mxn)}</td>
-                <td className="vl-derecha"><CeldaFecha iso={i.informe?.fecha ?? i.creado_en} /></td>
+                <td className="vl-derecha vl-col-movil-oculta">{dineroMxn(i.costo_mxn)}</td>
+                <td className="vl-derecha vl-col-movil-oculta"><CeldaFecha iso={i.informe?.fecha ?? i.creado_en} /></td>
               </FilaLista>
             ))}
           </TablaLista>
@@ -432,7 +432,7 @@ export function EquiposCliente() {
                   <td>
                     <CeldaPrincipal titulo={eq.nombre} />
                   </td>
-                  <td>
+                  <td className="vl-col-acciones">
                     {eq.estado === "activo" ? (
                       <BotonTexto
                         peligro

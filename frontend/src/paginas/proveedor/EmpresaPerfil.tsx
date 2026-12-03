@@ -56,7 +56,7 @@ type FiltroFuncion = "todas" | "administrativo" | "tecnico";
 
 const COLUMNAS_EQUIPO: ColumnaLista<ColEquipo>[] = [
   { id: "usuario", etiqueta: "Usuario", ancho: "52%" },
-  { id: "funcion", etiqueta: "Función", ancho: "22%" },
+  { id: "funcion", etiqueta: "Función", ancho: "22%", ocultaMovil: true },
   { id: "accion", etiqueta: "Acción", ancho: "26%", ordenable: false },
 ];
 
@@ -204,10 +204,10 @@ export function EquipoProveedor() {
                     }
                   />
                 </td>
-                <td>
+                <td className="vl-col-movil-oculta">
                   <Pastilla tono={tonoFuncion(u.funcion)}>{etiquetaFuncion(u.funcion)}</Pastilla>
                 </td>
-                <td>
+                <td className="vl-col-acciones">
                   <AccionesFila>
                     <BotonTexto onClick={() => setDetalleDe(u)}>Detalles</BotonTexto>
                     {!u.primera && !u.baja_procesada && u.id !== usuario.id ? (

@@ -11,6 +11,7 @@ import {
   Building2Icon,
   ShieldIcon,
   StoreIcon,
+  UserRoundIcon,
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import type { Usuario } from "../api";
@@ -75,12 +76,14 @@ const OPERACION: ItemNav[] = [
 ];
 
 const USUARIOS: ItemNav[] = [
+  { to: "/admin/usuarios/clientes", etiqueta: "Clientes", icono: UserRoundIcon, end: true },
   { to: "/admin/usuarios/negocios", etiqueta: "Negocios", icono: StoreIcon, end: true },
   { to: "/admin/usuarios/empresas", etiqueta: "Empresas", icono: Building2Icon, end: true },
   { to: "/admin/usuarios/administradores", etiqueta: "Administradores", icono: ShieldIcon, end: true },
 ];
 
 const RUTAS_LISTADO_USUARIOS = new Set([
+  "/admin/usuarios/clientes",
   "/admin/usuarios/negocios",
   "/admin/usuarios/empresas",
   "/admin/usuarios/administradores",
@@ -153,6 +156,7 @@ function tituloBarra(pathname: string): string {
   if (pathname.startsWith("/proveedor/captura")) return "Captura";
   if (pathname.startsWith("/admin/trabajos/")) return "Expediente";
   if (pathname.startsWith("/admin/trabajos")) return "Trabajos";
+  if (pathname.startsWith("/admin/usuarios/clientes")) return "Clientes";
   if (pathname.startsWith("/admin/usuarios/negocios")) return "Negocios";
   if (pathname.startsWith("/admin/usuarios/empresas")) return "Empresas";
   if (pathname.startsWith("/admin/usuarios/administradores")) return "Administradores";
@@ -282,6 +286,7 @@ export function AdminShell({
               </div>
             </SidebarHeader>
             <SidebarContent>
+              <nav className="flex min-h-0 flex-1 flex-col" aria-label="Navegación principal">
               {esAdmin ? (
                 <>
                   <GrupoNav titulo="Operación" items={OPERACION} pathname={pathname} />
@@ -294,6 +299,7 @@ export function AdminShell({
                   <GrupoNav key={grupo.titulo} titulo={grupo.titulo} items={grupo.items} pathname={pathname} />
                 ))
               )}
+              </nav>
             </SidebarContent>
             <SidebarFooter>
               <SidebarMenu>

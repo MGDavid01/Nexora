@@ -26,7 +26,7 @@ import { Desplegable } from "../components/Desplegable";
 import { cn } from "cn";
 
 export type FamiliaAlta = "cliente" | "proveedor" | "administrador";
-export type DestinoAlta = "negocios" | "empresas" | "administradores";
+export type DestinoAlta = "clientes" | "negocios" | "empresas" | "administradores";
 
 type PasoDef = { id: string; etiqueta: string };
 type FormaCliente = "persona" | "empresa";
@@ -684,7 +684,7 @@ function destinoAlta(
 ): DestinoAlta {
   if (familia === "administrador") return "administradores";
   if (familia === "proveedor") return formaProveedor === "negocio" ? "negocios" : "empresas";
-  return formaCliente === "empresa" ? "empresas" : "negocios";
+  return formaCliente === "empresa" ? "empresas" : "clientes";
 }
 
 async function enviarAlta(

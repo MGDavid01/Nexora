@@ -19,8 +19,10 @@ const ATRIBUCION = '&copy; <a href="https://www.openstreetmap.org/copyright">Ope
 
 export function MapaUbicacion({
   onSeleccionar,
+  activo = true,
 }: {
   onSeleccionar: (punto: PuntoMapa, direccion: DireccionMapa | null) => void;
+  activo?: boolean;
 }) {
   const contenedor = useRef<HTMLDivElement>(null);
   const mapa = useRef<L.Map | null>(null);
@@ -107,6 +109,16 @@ export function MapaUbicacion({
     };
   }, []);
 
+  useEffect(() => {
+    if (!activo) return;
+    let n = 0;
+    const id = window.setInterval(() => {
+      mapa.current?.invalidateSize();
+      if (++n >= 10) window.clearInterval(id);
+    }, 80);
+    return () => window.clearInterval(id);
+  }, [activo]);
+
   function usarMiUbicacion() {
     if (!navigator.geolocation) {
       setAviso("Tu navegador no permite geolocalización; toca el mapa.");
@@ -136,7 +148,12 @@ export function MapaUbicacion({
 
   return (
     <div className="mapa-ubicacion-envoltura">
-      <div ref={contenedor} className="mapa-ubicacion" role="img" aria-label="Mapa para elegir la ubicación del servicio" />
+      <div
+        ref={contenedor}
+        className="mapa-ubicacion"
+        role="region"
+        aria-label="Mapa para elegir la ubicación del servicio"
+      />
       <div className="mapa-ubicacion-acciones">
         <button type="button" data-slot="mapa-accion" onClick={usarMiUbicacion}>
           Mi ubicación

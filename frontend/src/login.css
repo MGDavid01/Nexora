@@ -235,7 +235,7 @@
 }
 
 .login-pie a {
-  color: var(--cerulean);
+  color: var(--nx-link, var(--cerulean));
   font-weight: 650;
   text-decoration: none;
 }

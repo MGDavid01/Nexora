@@ -230,6 +230,8 @@ export type ColumnaLista<C extends string> = {
   alinear?: "derecha";
   /** Ancho CSS de la columna (p. ej. "38%" o "9rem"). */
   ancho?: string;
+  /** Se oculta bajo 760px para dejar visibles las acciones. */
+  ocultaMovil?: boolean;
 };
 
 export function TablaLista<C extends string>({
@@ -245,7 +247,14 @@ export function TablaLista<C extends string>({
     <table className="vl-tabla">
       <colgroup>
         {columnas.map((c) => (
-          <col key={c.id} style={c.ancho ? { width: c.ancho } : undefined} />
+          <col
+            key={c.id}
+            className={cn(
+              c.ocultaMovil && "vl-col-movil-oculta",
+              (c.id === "acciones" || c.id === "accion") && "vl-col-acciones",
+            )}
+            style={c.ancho ? { width: c.ancho } : undefined}
+          />
         ))}
       </colgroup>
       <thead>
@@ -258,7 +267,11 @@ export function TablaLista<C extends string>({
               <th
                 key={c.id}
                 scope="col"
-                className={cn(c.alinear === "derecha" && "vl-derecha")}
+                className={cn(
+                  c.alinear === "derecha" && "vl-derecha",
+                  c.ocultaMovil && "vl-col-movil-oculta",
+                  (c.id === "acciones" || c.id === "accion") && "vl-col-acciones",
+                )}
                 aria-sort={ariaSort}
               >
                 {ordenable ? (
