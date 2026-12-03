@@ -104,6 +104,13 @@
   cursor: pointer;
 }
 
+.cl-acciones-equipo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .cl-alta-equipo-inline {
   display: flex;
   gap: 8px;

@@ -79,6 +79,7 @@ class ServicioActivoItem(BaseModel):
     estado: EstadoServicio
     requisito_avance: str
     creado_en: datetime | None
+    vencido_sin_iniciar: bool = False
 
 
 class CoberturaCategoriaItem(BaseModel):

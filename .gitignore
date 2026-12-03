@@ -6,6 +6,9 @@ dist/
 *.tsbuildinfo
 .pnpm-store/
 
+# Uploads locales (fallback sin Cloudinary)
+backend/var/
+
 # Python
 .venv/
 __pycache__/

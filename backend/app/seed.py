@@ -32,6 +32,7 @@ from app.models.enums import (
     EstadoSolicitud,
     FuncionProveedor,
     TipoCuenta,
+    TipoEquipoComputo,
     TipoHistorial,
     TipoPerfilCliente,
     TipoPerfilProveedor,
@@ -321,11 +322,24 @@ async def _asegurar_coords(
         ubicacion.latitud, ubicacion.longitud = coords
 
 
+_FICHAS_EQUIPO: dict[str, tuple[TipoEquipoComputo, str | None, str | None]] = {
+    'MacBook Air 13" M2': (TipoEquipoComputo.laptop, "Apple", 'MacBook Air 13" M2'),
+    "iPad de mostrador (9ª gen)": (TipoEquipoComputo.otro, "Apple", "iPad 9ª gen"),
+    "Impresora Brother HL-L2460DW": (TipoEquipoComputo.impresora, "Brother", "HL-L2460DW"),
+    "Lenovo ThinkPad E14 Gen 5": (TipoEquipoComputo.laptop, "Lenovo", "ThinkPad E14 Gen 5"),
+    "Monitor Dell P2422H": (TipoEquipoComputo.otro, "Dell", "P2422H"),
+    "NAS Synology DS223": (TipoEquipoComputo.red, "Synology", "DS223"),
+    "HP ProDesk 400 G9 (caja 1)": (TipoEquipoComputo.desktop, "HP", "ProDesk 400 G9"),
+    "HP ProDesk 400 G9 (caja 2)": (TipoEquipoComputo.desktop, "HP", "ProDesk 400 G9"),
+    "Access Point Ubiquiti U6-Lite": (TipoEquipoComputo.red, "Ubiquiti", "U6-Lite"),
+}
+
+
 async def _asegurar_equipos(session: AsyncSession, cliente: Usuario, nombres: list[str]) -> None:
     if cliente.perfil_cliente_id is None:
         return
-    existentes = {
-        fila.nombre
+    filas = {
+        fila.nombre: fila
         for fila in (
             await session.exec(
                 select(EquipoComputo).where(EquipoComputo.perfil_cliente_id == cliente.perfil_cliente_id)
@@ -334,12 +348,20 @@ async def _asegurar_equipos(session: AsyncSession, cliente: Usuario, nombres: li
     }
     nuevos = 0
     for nombre in nombres:
-        if nombre in existentes:
+        tipo, marca, modelo = _FICHAS_EQUIPO.get(nombre, (TipoEquipoComputo.otro, None, None))
+        existente = filas.get(nombre)
+        if existente is not None:
+            existente.tipo = tipo
+            existente.marca = marca
+            existente.modelo = modelo
             continue
         session.add(
             EquipoComputo(
                 perfil_cliente_id=cliente.perfil_cliente_id,
                 nombre=nombre,
+                tipo=tipo,
+                marca=marca,
+                modelo=modelo,
                 estado=EstadoEquipoComputo.activo,
             )
         )
@@ -412,6 +434,12 @@ async def _asegurar_estados_y_vinculos_equipos(
         await _vincular_si_falta(session, caja1, windows)
     if windows is not None and caja2 is not None:
         await _vincular_si_falta(session, caja2, windows)
+    fuente = await _solicitud_por_titulo(session, "Cambio de fuente en la PC de diseño")
+    nas_sol = await _solicitud_por_titulo(session, "Limpieza y respaldo del NAS de la oficina")
+    if fuente is not None and mac is not None:
+        await _vincular_si_falta(session, mac, fuente)
+    if nas_sol is not None and mac is not None:
+        await _vincular_si_falta(session, mac, nas_sol)
     if nas is not None and nas.estado != EstadoEquipoComputo.en_mantenimiento:
         nas.estado = EstadoEquipoComputo.inactivo
     print("  · estados de equipos (activo / en mantenimiento / inactivo)")

@@ -1,17 +1,21 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { PlusIcon } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   altaEquipo,
   cancelarSolicitud,
   historialPropio,
   listarEquipos,
-  listarSolicitudes,
   publicarSolicitud,
+  listarSolicitudes,
+  SINTOMAS_SOLICITUD,
+  TIPOS_EQUIPO,
   type EquipoComputo,
+  type FotoCaso,
   type Solicitud,
   servicioEstaCerrado,
 } from "../../api";
+import { SelectorFotos } from "../flujo/FotosCaso";
 import { digitos, texto } from "../../validarAlta";
 import { tituloEstado } from "../../utilidades/formato";
 import {
@@ -59,6 +63,8 @@ import "./cliente-lista.css";
 
 const CATEGORIAS_SUGERIDAS = ["Soporte técnico", "Redes", "Software", "Hardware", "Ciberseguridad"];
 
+type ProveedorRehire = { id: string; nombre: string; equipos: string[] };
+
 type ColSolicitud = "solicitud" | "estado" | "categoria" | "creada" | "acciones";
 
 const COLUMNAS: ColumnaLista<ColSolicitud>[] = [
@@ -71,14 +77,21 @@ const COLUMNAS: ColumnaLista<ColSolicitud>[] = [
 
 export function SolicitudesCliente() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
-  const [proveedoresCerrados, setProveedoresCerrados] = useState<{ id: string; titulo: string }[]>([]);
+  const [proveedoresCerrados, setProveedoresCerrados] = useState<ProveedorRehire[]>([]);
+  const [avisoCobertura, setAvisoCobertura] = useState("");
+  const rehire = (location.state ?? null) as {
+    publicar?: boolean;
+    dirigida?: string;
+    equipos?: string[];
+  } | null;
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [busqueda, setBusqueda] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("todas");
   const [filtroCategoria, setFiltroCategoria] = useState("todas");
-  const [publicar, setPublicar] = useState(false);
+  const [publicar, setPublicar] = useState(Boolean(rehire?.publicar));
   const orden = useOrden<ColSolicitud>("creada", "desc", ["creada"]);
 
   const recargar = useCallback(async () => {
@@ -86,12 +99,16 @@ export function SolicitudesCliente() {
       const [sol, hist] = await Promise.all([listarSolicitudes(), historialPropio()]);
       setSolicitudes(sol);
       const vistos = new Set<string>();
-      const recontratacion: { id: string; titulo: string }[] = [];
+      const recontratacion: ProveedorRehire[] = [];
       for (const h of hist) {
         if (!servicioEstaCerrado(h.estado) || !h.perfil_proveedor_id) continue;
         if (vistos.has(h.perfil_proveedor_id)) continue;
         vistos.add(h.perfil_proveedor_id);
-        recontratacion.push({ id: h.perfil_proveedor_id, titulo: h.titulo });
+        recontratacion.push({
+          id: h.perfil_proveedor_id,
+          nombre: h.proveedor?.trim() || h.titulo,
+          equipos: (h.equipos ?? []).filter((eq) => eq.estado === "activo").map((eq) => eq.id),
+        });
       }
       setProveedoresCerrados(recontratacion);
       setError("");
@@ -157,6 +174,7 @@ export function SolicitudesCliente() {
         descripcion="Publica el soporte que necesitas y elige entre las cotizaciones enviadas."
         acciones={acciones}
       >
+        {avisoCobertura ? <AvisoLista tono="info">{avisoCobertura}</AvisoLista> : null}
         <BarraLista
           busqueda={busqueda}
           onBusqueda={setBusqueda}
@@ -249,9 +267,18 @@ export function SolicitudesCliente() {
       <PublicarSolicitudDialog
         abierto={publicar}
         proveedores={proveedoresCerrados}
+        inicialDirigida={rehire?.dirigida ?? ""}
+        inicialEquipos={rehire?.equipos ?? []}
         onCerrar={() => setPublicar(false)}
-        onPublicada={async () => {
+        onPublicada={async (salida) => {
           setPublicar(false);
+          if (salida.sin_cobertura) {
+            setAvisoCobertura(
+              `Se publicó, pero no hay proveedores de ${salida.categoria} dados de alta. Nexora ya lo registró; el admin ve la cobertura.`,
+            );
+          } else {
+            setAvisoCobertura("");
+          }
           await recargar();
         }}
       />
@@ -262,13 +289,17 @@ export function SolicitudesCliente() {
 function PublicarSolicitudDialog({
   abierto,
   proveedores,
+  inicialDirigida,
+  inicialEquipos,
   onCerrar,
   onPublicada,
 }: {
   abierto: boolean;
-  proveedores: { id: string; titulo: string }[];
+  proveedores: ProveedorRehire[];
+  inicialDirigida: string;
+  inicialEquipos: string[];
   onCerrar: () => void;
-  onPublicada: () => Promise<void>;
+  onPublicada: (salida: Solicitud) => Promise<void>;
 }) {
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
@@ -281,7 +312,13 @@ function PublicarSolicitudDialog({
   const [activos, setActivos] = useState<EquipoComputo[]>([]);
   const [elegidos, setElegidos] = useState<string[]>([]);
   const [nombreNuevo, setNombreNuevo] = useState("");
+  const [tipoNuevo, setTipoNuevo] = useState("laptop");
+  const [marcaNueva, setMarcaNueva] = useState("");
+  const [modeloNuevo, setModeloNuevo] = useState("");
   const [registrando, setRegistrando] = useState(false);
+  const [sintoma, setSintoma] = useState("");
+  const [categoria, setCategoria] = useState("");
+  const [fotos, setFotos] = useState<FotoCaso[]>([]);
 
   useEffect(() => {
     if (!abierto) {
@@ -296,15 +333,23 @@ function PublicarSolicitudDialog({
       setActivos([]);
       setElegidos([]);
       setNombreNuevo("");
+      setTipoNuevo("laptop");
+      setMarcaNueva("");
+      setModeloNuevo("");
       setRegistrando(false);
+      setSintoma("");
+      setCategoria("");
+      setFotos([]);
       return;
     }
+    setDirigida(inicialDirigida);
+    setElegidos(inicialEquipos);
     void listarEquipos({ soloActivos: true })
       .then(setActivos)
       .catch((causa) => {
         setError(causa instanceof Error ? causa.message : "No se pudieron cargar los equipos");
       });
-  }, [abierto]);
+  }, [abierto, inicialDirigida, inicialEquipos]);
 
   function aplicarDireccion(_punto: PuntoMapa, direccion: DireccionMapa | null) {
     if (!direccion) return;
@@ -319,14 +364,23 @@ function PublicarSolicitudDialog({
     evento.preventDefault();
     setError("");
     const fd = new FormData(evento.currentTarget);
+    const guia = SINTOMAS_SOLICITUD.find((item) => item.valor === sintoma);
+    const categoriaFinal = categoria || guia?.categoria || "";
+    if (!sintoma) {
+      setError("Elige qué te está pasando. Si no sabes, marca «No estoy seguro».");
+      return;
+    }
     setEnviando(true);
     try {
-      await publicarSolicitud({
+      const salida = await publicarSolicitud({
         titulo: texto(fd.get("titulo")),
         descripcion: texto(fd.get("descripcion")),
-        categoria: texto(fd.get("categoria")),
+        categoria: categoriaFinal,
+        sintoma,
+        clasificacion_pendiente: sintoma === "no_seguro",
         dirigida_a_perfil_proveedor_id: dirigida || undefined,
         equipo_ids: elegidos,
+        fotos,
         ubicacion: {
           calle_numero: texto(fd.get("calle_numero")),
           colonia: texto(fd.get("colonia")),
@@ -335,7 +389,7 @@ function PublicarSolicitudDialog({
           codigo_postal: digitos(fd.get("codigo_postal")),
         },
       });
-      await onPublicada();
+      await onPublicada(salida);
     } catch (causa) {
       setError(causa instanceof Error ? causa.message : "No se pudo publicar");
     } finally {
@@ -352,8 +406,7 @@ function PublicarSolicitudDialog({
         <DialogHeader className="gap-1 border-b px-6 py-5">
           <DialogTitle>Nueva solicitud</DialogTitle>
           <DialogDescription>
-            Describe el soporte. Puedes registrar un equipo (nace activo) y luego vincular los activos a esta
-            solicitud.
+            Empieza por el síntoma. Si no estás seguro, lo publicamos en soporte técnico y el proveedor lo ve.
           </DialogDescription>
         </DialogHeader>
         <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => void onSubmit(e)}>
@@ -367,27 +420,68 @@ function PublicarSolicitudDialog({
                 <FieldLabel htmlFor="sol-descripcion">Descripción</FieldLabel>
                 <Textarea id="sol-descripcion" name="descripcion" required rows={4} />
               </Field>
-              <Field>
-                <FieldLabel htmlFor="sol-categoria">Categoría</FieldLabel>
-                <Input id="sol-categoria" name="categoria" list="categorias-nexora" required />
-                <datalist id="categorias-nexora">
-                  {CATEGORIAS_SUGERIDAS.map((c) => (
-                    <option key={c} value={c} />
+              <FieldSet>
+                <FieldLegend>¿Qué está pasando?</FieldLegend>
+                <div className="nx-sintomas">
+                  {SINTOMAS_SOLICITUD.map((item) => (
+                    <label key={item.valor} className="nx-sintoma" data-on={sintoma === item.valor ? "true" : "false"}>
+                      <input
+                        type="radio"
+                        name="sintoma"
+                        value={item.valor}
+                        checked={sintoma === item.valor}
+                        onChange={() => {
+                          setSintoma(item.valor);
+                          setCategoria(item.categoria);
+                        }}
+                      />
+                      <span>
+                        <strong>{item.etiqueta}</strong>
+                        <span>{item.ejemplo}</span>
+                      </span>
+                    </label>
                   ))}
-                </datalist>
-              </Field>
+                </div>
+              </FieldSet>
+              {sintoma ? (
+                <Field>
+                  <FieldLabel htmlFor="sol-categoria">Categoría sugerida</FieldLabel>
+                  <Select
+                    value={categoria || "__vacia"}
+                    onValueChange={(v) => setCategoria(v === "__vacia" ? "" : v)}
+                    disabled={sintoma === "no_seguro"}
+                  >
+                    <SelectTrigger id="sol-categoria" className="w-full">
+                      <SelectValue placeholder="Elige o corrige" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CATEGORIAS_SUGERIDAS.map((c) => (
+                        <SelectItem key={c} value={c}>
+                          {c}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {sintoma === "no_seguro" ? (
+                    <p className="ayuda">Queda en Soporte técnico y el proveedor ve que la clasificación está pendiente.</p>
+                  ) : (
+                    <p className="ayuda">Puedes corregirla si el síntoma no encaja.</p>
+                  )}
+                </Field>
+              ) : null}
+              <SelectorFotos fotos={fotos} onCambio={setFotos} etiqueta="Fotos del problema (hasta 3)" />
               <FieldSet>
                 <FieldLegend>Equipos a vincular</FieldLegend>
                 <p className="ayuda">
-                  Solo aparecen equipos activos. Al publicar pasan a en mantenimiento. Un equipo no puede estar en
-                  dos solicitudes abiertas.
+                  Si hay equipos en el padrón, marca cuáles entran. Al publicar pasan a en mantenimiento.
                 </p>
                 {activos.length === 0 ? (
-                  <p className="ayuda">Aún no hay equipos activos. Registra uno abajo y luego márcalo.</p>
+                  <p className="ayuda">Aún no hay equipos activos. Registra uno abajo y márcalo.</p>
                 ) : (
                   <ul className="cl-equipos-vincular">
                     {activos.map((eq) => {
                       const marcado = elegidos.includes(eq.id);
+                      const tipo = TIPOS_EQUIPO.find((t) => t.valor === eq.tipo)?.etiqueta ?? eq.tipo;
                       return (
                         <li key={eq.id}>
                           <label className="cl-equipo-opcion">
@@ -400,7 +494,12 @@ function PublicarSolicitudDialog({
                                 );
                               }}
                             />
-                            <span>{eq.nombre}</span>
+                            <span>
+                              {eq.nombre}
+                              {tipo ? ` · ${tipo}` : ""}
+                              {eq.marca ? ` · ${eq.marca}` : ""}
+                              {eq.modelo ? ` ${eq.modelo}` : ""}
+                            </span>
                           </label>
                         </li>
                       );
@@ -418,6 +517,18 @@ function PublicarSolicitudDialog({
                       placeholder="Ej. Laptop del almacén"
                       autoComplete="off"
                     />
+                    <Select value={tipoNuevo} onValueChange={setTipoNuevo}>
+                      <SelectTrigger className="w-[9rem]">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {TIPOS_EQUIPO.map((t) => (
+                          <SelectItem key={t.valor} value={t.valor}>
+                            {t.etiqueta}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
                     <Button
                       type="button"
                       variant="outline"
@@ -429,11 +540,19 @@ function PublicarSolicitudDialog({
                           setRegistrando(true);
                           setError("");
                           try {
-                            const creado = await altaEquipo(nombre);
+                            const creado = await altaEquipo({
+                              nombre,
+                              tipo: tipoNuevo,
+                              marca: marcaNueva.trim() || null,
+                              modelo: modeloNuevo.trim() || null,
+                            });
                             setActivos((prev) =>
                               [...prev, creado].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
                             );
+                            setElegidos((prev) => [...prev, creado.id]);
                             setNombreNuevo("");
+                            setMarcaNueva("");
+                            setModeloNuevo("");
                           } catch (causa) {
                             setError(causa instanceof Error ? causa.message : "No se pudo registrar el equipo");
                           } finally {
@@ -444,6 +563,20 @@ function PublicarSolicitudDialog({
                     >
                       {registrando ? "Registrando…" : "Registrar"}
                     </Button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 mt-2">
+                    <Input
+                      value={marcaNueva}
+                      onChange={(e) => setMarcaNueva(e.target.value)}
+                      placeholder="Marca (opcional)"
+                      maxLength={80}
+                    />
+                    <Input
+                      value={modeloNuevo}
+                      onChange={(e) => setModeloNuevo(e.target.value)}
+                      placeholder="Modelo (opcional)"
+                      maxLength={80}
+                    />
                   </div>
                 </Field>
               </FieldSet>
@@ -458,7 +591,7 @@ function PublicarSolicitudDialog({
                       <SelectItem value="__abierto">Mercado abierto</SelectItem>
                       {proveedores.map((p) => (
                         <SelectItem key={p.id} value={p.id}>
-                          Proveedor de «{p.titulo}»
+                          {p.nombre}
                         </SelectItem>
                       ))}
                     </SelectContent>

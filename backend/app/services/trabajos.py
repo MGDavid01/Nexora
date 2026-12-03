@@ -1,3 +1,4 @@
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 from fastapi import HTTPException, status
@@ -23,6 +24,7 @@ from app.models.enums import (
     CODIGOS_MARCA_DEL_CASO,
     CodigoMarca,
     EstadoReclamacion,
+    EstadoServicio,
     EstadoSolicitud,
     FuncionProveedor,
     estado_servicio_publico,
@@ -229,6 +231,19 @@ async def _grafo(session: AsyncSession) -> _Grafo:
     return grafo
 
 
+def _vencido_sin_iniciar(servicio: Servicio | None, cotizaciones: list[Cotizacion]) -> bool:
+    if servicio is None or servicio.estado != EstadoServicio.pendiente:
+        return False
+    cotizacion = next((item for item in cotizaciones if item.id == servicio.cotizacion_id), None)
+    plazo = getattr(cotizacion, "plazo_inicio_horas", None) if cotizacion else None
+    creado = servicio.creado_en
+    if creado is None or not plazo:
+        return False
+    if creado.tzinfo is None:
+        creado = creado.replace(tzinfo=UTC)
+    return datetime.now(UTC) > creado + timedelta(hours=int(plazo))
+
+
 def _fila_lista(solicitud: Solicitud, grafo: _Grafo) -> TrabajoListaOut:
     cotizaciones = grafo.cotizaciones_por_solicitud.get(solicitud.id, [])
     servicio = grafo.servicio_por_solicitud.get(solicitud.id)
@@ -279,6 +294,7 @@ def _fila_lista(solicitud: Solicitud, grafo: _Grafo) -> TrabajoListaOut:
         reclamacion=estado_rec,
         hay_marca=bool(servicio and grafo.marcas_por_servicio.get(servicio.id)),
         creado_en=solicitud.creado_en,
+        vencido_sin_iniciar=_vencido_sin_iniciar(servicio, cotizaciones),
     )
 
 

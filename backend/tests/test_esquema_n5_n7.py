@@ -107,8 +107,9 @@ def test_cadena_alembic_n7_n5() -> None:
     config.set_main_option("script_location", str(Path(__file__).resolve().parents[1] / "alembic"))
     script = ScriptDirectory.from_config(config)
     heads = script.get_heads()
-    assert heads == ["m0j925l9m0p9"]
+    assert heads == ["n1k036m1n1q0"]
     revisiones = {rev.revision: rev.down_revision for rev in script.walk_revisions()}
+    assert revisiones["n1k036m1n1q0"] == "m0j925l9m0p9"
     assert revisiones["m0j925l9m0p9"] == "l9i814k8l9o8"
     assert revisiones["l9i814k8l9o8"] == "k8h703j7k8n7"
     assert revisiones["i6f581h5i6l5"] == "h5e470g4h5k4"

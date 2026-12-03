@@ -4,9 +4,22 @@ from fastapi import HTTPException, status
 from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
-from app.models.entities import EquipoComputo, Solicitud, SolicitudEquipo, Usuario
-from app.models.enums import EstadoEquipoComputo, EstadoSolicitud
-from app.schemas.equipos import EquipoIn, EquipoOut
+from app.models.entities import (
+    EquipoComputo,
+    HistorialServicio,
+    Servicio,
+    Solicitud,
+    SolicitudEquipo,
+    Usuario,
+)
+from app.models.enums import (
+    EstadoEquipoComputo,
+    EstadoServicio,
+    EstadoSolicitud,
+    TipoEquipoComputo,
+    estado_servicio_publico,
+)
+from app.schemas.equipos import EquipoDetalleOut, EquipoHistorialItem, EquipoIn, EquipoOut
 from app.services.perfiles import exigir_cliente
 
 
@@ -15,6 +28,9 @@ def _out(equipo: EquipoComputo) -> EquipoOut:
         id=equipo.id,
         perfil_cliente_id=equipo.perfil_cliente_id,
         nombre=equipo.nombre,
+        tipo=getattr(equipo, "tipo", None) or TipoEquipoComputo.otro,
+        marca=getattr(equipo, "marca", None),
+        modelo=getattr(equipo, "modelo", None),
         estado=equipo.estado,
     )
 
@@ -49,6 +65,9 @@ async def crear_equipo(session: AsyncSession, usuario: Usuario, datos: EquipoIn)
     equipo = EquipoComputo(
         perfil_cliente_id=perfil_id,
         nombre=datos.nombre,
+        tipo=datos.tipo,
+        marca=datos.marca,
+        modelo=datos.modelo,
         estado=EstadoEquipoComputo.activo,
     )
     session.add(equipo)
@@ -141,6 +160,39 @@ async def liberar_de_solicitud(session: AsyncSession, solicitud_id: UUID) -> Non
         if equipo.id in ids and equipo.estado == EstadoEquipoComputo.en_mantenimiento:
             equipo.estado = EstadoEquipoComputo.activo
     await session.flush()
+
+
+async def detalle_equipo(session: AsyncSession, usuario: Usuario, equipo_id: UUID) -> EquipoDetalleOut:
+    perfil_id = exigir_cliente(usuario)
+    equipo = await session.get(EquipoComputo, equipo_id)
+    if equipo is None or equipo.perfil_cliente_id != perfil_id:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No existe ese equipo")
+    vinculos = {
+        item.solicitud_id
+        for item in (await session.exec(select(SolicitudEquipo))).all()
+        if item.equipo_id == equipo.id
+    }
+    solicitudes = {item.id: item for item in (await session.exec(select(Solicitud))).all() if item.id in vinculos}
+    informes = {item.servicio_id: item for item in (await session.exec(select(HistorialServicio))).all()}
+    historial: list[EquipoHistorialItem] = []
+    for servicio in (await session.exec(select(Servicio))).all():
+        solicitud = solicitudes.get(servicio.solicitud_id)
+        if solicitud is None or servicio.estado != EstadoServicio.cerrado:
+            continue
+        informe = informes.get(servicio.id)
+        historial.append(
+            EquipoHistorialItem(
+                servicio_id=servicio.id,
+                solicitud_id=solicitud.id,
+                titulo=solicitud.titulo,
+                tipo_informe=informe.tipo if informe else None,
+                fecha=informe.fecha if informe else servicio.creado_en,
+                estado=estado_servicio_publico(servicio.estado),
+            )
+        )
+    historial.sort(key=lambda item: (item.fecha is not None, str(item.fecha or "")), reverse=True)
+    base = _out(equipo)
+    return EquipoDetalleOut(**base.model_dump(), historial=historial)
 
 
 async def _equipos_en_solicitud_abierta(session: AsyncSession) -> set[UUID]:

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from uuid import UUID
 
@@ -41,8 +41,10 @@ from app.schemas.flujo import (
     ServicioOut,
     TecnicoIn,
 )
+from app.models.enums import ModalidadServicio
 from app.services.avisos_negocio import avisar_cancelar
-from app.services.equipos import liberar_de_solicitud
+from app.services.equipos import equipos_de_solicitud, liberar_de_solicitud
+from app.services.evidencias import fotos_de_informe, fotos_de_solicitud, guardar_fotos_informe
 from app.services.reclamaciones import lado_del_reclamante
 from app.services.ingresos import aplicar_cierre
 from app.services.perfiles import es_lado_administrativo, es_proveedor, exigir_cliente, puede_mover_servicio
@@ -92,6 +94,16 @@ async def _detalle_out(session: AsyncSession, servicio: Servicio, solicitud: Sol
         (item for item in (await session.exec(select(HistorialServicio))).all() if item.servicio_id == servicio.id),
         None,
     )
+    equipos = await equipos_de_solicitud(session, solicitud.id)
+    fotos_solicitud = await fotos_de_solicitud(session, solicitud.id)
+    informe_out = None
+    if informe is not None:
+        informe_out = InformeOut.model_validate(informe, from_attributes=True).model_copy(
+            update={
+                "fotos": await fotos_de_informe(session, informe.id),
+                "equipos": equipos,
+            }
+        )
     calificaciones = [
         CalificacionOut.model_validate(item, from_attributes=True)
         for item in (await session.exec(select(Calificacion))).all()
@@ -114,6 +126,19 @@ async def _detalle_out(session: AsyncSession, servicio: Servicio, solicitud: Sol
             )
         )
     base = _servicio_out(servicio)
+    plazo = getattr(cotizacion, "plazo_inicio_horas", None) if cotizacion else None
+    modalidad = getattr(cotizacion, "modalidad", None) if cotizacion else None
+    creado = servicio.creado_en
+    if creado is not None and creado.tzinfo is None:
+        creado = creado.replace(tzinfo=UTC)
+    inicia_antes = None
+    if creado is not None and plazo:
+        inicia_antes = creado + timedelta(hours=int(plazo))
+    vencido = (
+        servicio.estado == EstadoServicio.pendiente
+        and inicia_antes is not None
+        and datetime.now(UTC) > inicia_antes
+    )
     return ServicioDetalleOut(
         **base.model_dump(),
         titulo=solicitud.titulo,
@@ -123,10 +148,16 @@ async def _detalle_out(session: AsyncSession, servicio: Servicio, solicitud: Sol
         cliente=nombre_cliente(cliente_perfil, usuario_cli),
         proveedor=nombre_proveedor(proveedor),
         tecnico=tecnico.nombre if tecnico else None,
-        informe=InformeOut.model_validate(informe, from_attributes=True) if informe else None,
+        informe=informe_out,
         calificaciones=calificaciones,
         reclamacion_abierta=resumen_abiertas[0] if resumen_abiertas else None,
         reclamaciones_abiertas=resumen_abiertas,
+        plazo_inicio_horas=int(plazo) if plazo else None,
+        modalidad=(modalidad or ModalidadServicio.en_sitio) if cotizacion is not None else None,
+        inicia_antes_de=inicia_antes,
+        vencido_sin_iniciar=vencido,
+        equipos=equipos,
+        fotos_solicitud=fotos_solicitud,
     )
 
 
@@ -235,6 +266,8 @@ async def registrar_informe(
         fecha=datos.fecha or datetime.now(UTC),
     )
     session.add(informe)
+    await session.flush()
+    fotos = await guardar_fotos_informe(session, informe, datos.fotos)
     servicio.estado = EstadoServicio.cerrado
     solicitud.estado = EstadoSolicitud.cerrada
     await liberar_de_solicitud(session, solicitud.id)
@@ -243,15 +276,27 @@ async def registrar_informe(
     if cotizacion is not None:
         await aplicar_cierre(session, servicio, cotizacion)
     await session.flush()
-    return InformeOut.model_validate(informe, from_attributes=True)
+    equipos = await equipos_de_solicitud(session, solicitud.id)
+    return InformeOut.model_validate(informe, from_attributes=True).model_copy(
+        update={"fotos": fotos, "equipos": equipos}
+    )
 
 
 async def calificar(
     session: AsyncSession, usuario: Usuario, servicio_id: UUID, datos: CalificacionIn
 ) -> CalificacionOut:
     servicio, solicitud = await _cargar(session, servicio_id)
-    if servicio.estado in {EstadoServicio.cerrado, EstadoServicio.cancelado}:
+    if servicio.estado == EstadoServicio.cancelado:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="La calificación ya no se puede cambiar")
+    informe = next(
+        (item for item in (await session.exec(select(HistorialServicio))).all() if item.servicio_id == servicio.id),
+        None,
+    )
+    if informe is None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Califica cuando el informe esté a la vista",
+        )
     if _lado_cliente(usuario, solicitud):
         lado = LadoCalificacion.cliente
     elif _lado_proveedor(usuario, servicio) and (es_lado_administrativo(usuario) or usuario.id == servicio.tecnico_usuario_id):
@@ -266,8 +311,14 @@ async def calificar(
         ),
         None,
     )
-    if previa is not None:
+    if previa is not None and not previa.es_automatica:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Este lado ya calificó")
+    if previa is not None:
+        previa.valor = datos.valor
+        previa.comentario = datos.comentario
+        previa.es_automatica = False
+        await session.flush()
+        return CalificacionOut.model_validate(previa, from_attributes=True)
     fila = Calificacion(
         servicio_id=servicio.id,
         lado=lado,
