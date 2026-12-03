@@ -164,12 +164,14 @@ export function VistaReportes({
       {error ? <AvisoLista tono="error">{error}</AvisoLista> : null}
       <ListaScroll>
         {cargando ? (
-          <EstadoLista>Cargando reportes…</EstadoLista>
+          <EstadoLista variante="carga">Cargando reportes</EstadoLista>
         ) : visibles.length === 0 ? (
           items.length === 0 ? (
-            <EstadoLista>{vacio}</EstadoLista>
+            <EstadoLista variante="vacio" titulo="Sin reportes">
+              {vacio}
+            </EstadoLista>
           ) : (
-            <EstadoLista onRestablecer={restablecer}>
+            <EstadoLista variante="filtro" titulo="Nada coincide" onRestablecer={restablecer}>
               {busqueda.trim() ? `Ningún reporte coincide con «${busqueda.trim()}».` : "Ningún reporte está en este filtro."}
             </EstadoLista>
           )

@@ -7,13 +7,14 @@ import {
   type HistorialItem,
   type Solicitud,
 } from "../api";
-import { useAdminTopbarTitulo } from "../admin/AdminTopbar";
+import { useAdminTopbarAcciones, useAdminTopbarSubtitulo, useAdminTopbarTitulo } from "../admin/AdminTopbar";
 import { lugarDe } from "../herramientas";
 import { useSesion } from "../sesion";
-import { esPendienteInforme } from "../utilidades/formato";
+import { esPendienteInforme, tituloEstado } from "../utilidades/formato";
 import { TableroCliente } from "./cliente/TableroCliente";
 import { TableroAdmin } from "./TableroAdmin";
-import { BarrasInicio, DonutInicio, MesesInicio, type DatoDonut } from "./GraficasInicio";
+import { BarrasInicio } from "./GraficasInicio";
+import { Button } from "@/components/ui/button";
 
 export function Inicio() {
   const { usuario, listo } = useSesion();
@@ -32,13 +33,16 @@ export function Inicio() {
 function TableroRol({ lugar, nombre, fecha }: { lugar: "administrativo" | "tecnico"; nombre: string; fecha: Date }) {
   const [mercado, setMercado] = useState<Solicitud[]>([]);
   const [historial, setHistorial] = useState<HistorialItem[]>([]);
+  const [cargando, setCargando] = useState(true);
 
   useEffect(() => {
     async function cargar() {
       setMercado(await mercadoProveedor());
       setHistorial(await historialPropio());
     }
-    cargar().catch(() => undefined);
+    cargar()
+      .catch(() => undefined)
+      .finally(() => setCargando(false));
   }, []);
 
   const servicios = historial.filter((h) => servicioEstaActivo(h.estado));
@@ -49,70 +53,14 @@ function TableroRol({ lugar, nombre, fecha }: { lugar: "administrativo" | "tecni
   const categorias = useMemo(() => {
     const mapa = new Map<string, number>();
     for (const s of mercado) {
-      const nombre = s.categoria || "Sin categoría";
-      mapa.set(nombre, (mapa.get(nombre) ?? 0) + 1);
+      const nombreCat = s.categoria || "Sin categoría";
+      mapa.set(nombreCat, (mapa.get(nombreCat) ?? 0) + 1);
     }
     return [...mapa.entries()]
       .map(([etiqueta, valor]) => ({ etiqueta, valor }))
       .sort((a, b) => b.valor - a.valor)
       .slice(0, 6);
   }, [mercado]);
-
-  const porEstado = useMemo<DatoDonut[]>(() => {
-    const conteo = { porCotizar: 0, pendiente: 0, enCurso: 0, informe: 0, cerrados: 0, cancelados: 0 };
-    for (const h of historial) {
-      const k = h.estado.toLowerCase();
-      if (k === "por_cotizar") conteo.porCotizar += 1;
-      else if (k === "cotizada" || k === "pendiente") conteo.pendiente += 1;
-      else if (k === "en_curso") conteo.enCurso += 1;
-      else if (k === "pendiente_informe" || k === "pendiente_historial") conteo.informe += 1;
-      else if (k === "cerrado") conteo.cerrados += 1;
-      else if (k === "cancelado") conteo.cancelados += 1;
-    }
-    const filas: DatoDonut[] = [
-      { etiqueta: "Por cotizar", valor: conteo.porCotizar, tono: "medio" },
-      { etiqueta: "Pendiente", valor: conteo.pendiente, tono: "info" },
-      { etiqueta: "En curso", valor: conteo.enCurso, tono: "acento" },
-      { etiqueta: "Pendiente de informe", valor: conteo.informe, tono: "alto" },
-      { etiqueta: "Cerrados", valor: conteo.cerrados, tono: "ok" },
-      { etiqueta: "Cancelados", valor: conteo.cancelados, tono: "critico" },
-    ];
-    return filas.filter((d) => d.valor > 0);
-  }, [historial]);
-
-  const tecnicos = useMemo(() => {
-    const mapa = new Map<string, number>();
-    for (const h of historial) {
-      if (!servicioEstaActivo(h.estado)) continue;
-      const nombre = h.tecnico || "Sin asignar";
-      mapa.set(nombre, (mapa.get(nombre) ?? 0) + 1);
-    }
-    return [...mapa.entries()]
-      .map(([etiqueta, valor]) => ({ etiqueta, valor }))
-      .sort((a, b) => b.valor - a.valor)
-      .slice(0, 6);
-  }, [historial]);
-
-  const ingresos = useMemo(() => {
-    const ahora = new Date();
-    const meses = Array.from({ length: 6 }, (_, i) => {
-      const d = new Date(ahora.getFullYear(), ahora.getMonth() - (5 - i), 1);
-      return { etiqueta: new Intl.DateTimeFormat("es-MX", { month: "short" }).format(d), valor: 0 };
-    });
-    const inicio = new Date(ahora.getFullYear(), ahora.getMonth() - 5, 1).getTime();
-    for (const h of historial) {
-      if (h.estado.toLowerCase() !== "cerrado" || !h.costo_mxn) continue;
-      const fechaIngreso = h.informe?.fecha ?? h.creado_en;
-      if (!fechaIngreso) continue;
-      const d = new Date(fechaIngreso);
-      if (Number.isNaN(d.getTime()) || d.getTime() < inicio) continue;
-      const indice = (d.getFullYear() - ahora.getFullYear()) * 12 + d.getMonth() - ahora.getMonth() + 5;
-      if (indice >= 0 && indice < 6) {
-        meses[indice].valor += Number(h.costo_mxn) || 0;
-      }
-    }
-    return meses;
-  }, [historial]);
 
   const metricas: { etiqueta: string; valor: number; tono?: "alerta" }[] = [
     { etiqueta: "Mercado visible", valor: mercadoCount },
@@ -122,9 +70,26 @@ function TableroRol({ lugar, nombre, fecha }: { lugar: "administrativo" | "tecni
   ];
 
   const enlaceRapido = lugar === "tecnico" ? "/proveedor/servicios" : "/proveedor/solicitudes";
+  const etiquetaCta = lugar === "tecnico" ? "Ir a servicios" : "Ver mercado";
+  const colaMercado = mercado.slice(0, 6);
+  const colaInforme = historial.filter((h) => esPendienteInforme(h.estado)).slice(0, 6);
 
   const tituloTopbar = `${saludo(fecha)}, ${nombre}`;
+  const accionesTopbar = useMemo(
+    () => (
+      <Button asChild size="sm">
+        <Link to={enlaceRapido}>{etiquetaCta}</Link>
+      </Button>
+    ),
+    [enlaceRapido, etiquetaCta],
+  );
   useAdminTopbarTitulo(tituloTopbar);
+  useAdminTopbarSubtitulo(
+    lugar === "tecnico"
+      ? "Cierra informes y sigue los servicios asignados."
+      : "Prioriza el mercado y los servicios que esperan cotización o informe.",
+  );
+  useAdminTopbarAcciones(accionesTopbar);
 
   return (
     <section className="hub-page tablero">
@@ -132,40 +97,97 @@ function TableroRol({ lugar, nombre, fecha }: { lugar: "administrativo" | "tecni
         {metricas.map((m) => (
           <article key={m.etiqueta} className="metrica" data-tono={m.tono}>
             <span>{m.etiqueta}</span>
-            <strong>{m.valor}</strong>
+            <strong>{cargando ? "—" : m.valor}</strong>
           </article>
         ))}
       </div>
-      <div className="vista-inicio rol-graficas">
-        <BarrasInicio
-          titulo="Demanda del mercado"
-          descripcion="Solicitudes abiertas por categoría"
-          datos={categorias}
-          vacio="No hay solicitudes abiertas en el mercado."
-        />
-        <DonutInicio
-          titulo="Servicios por estado"
-          descripcion="Carga operativa del perfil"
-          datos={porEstado}
-          vacio="Aún no hay servicios registrados."
-        />
-        <BarrasInicio
-          titulo="Carga por técnico"
-          descripcion="Servicios activos asignados"
-          datos={tecnicos}
-          vacio="No hay servicios activos asignados."
-        />
-        <MesesInicio
-          titulo="Ingresos por mes"
-          descripcion="Servicios cerrados de los últimos 6 meses"
-          datos={ingresos}
-          vacio="Sin cierres en los últimos 6 meses."
-        />
+      <div className="tablero-cuerpo">
+        <div className="tablero-columna-principal">
+          <ColaOperativa
+            titulo={lugar === "tecnico" ? "Servicios a la mano" : "Mercado para cotizar"}
+            enlace={enlaceRapido}
+            enlaceTexto={etiquetaCta}
+            vacio={
+              lugar === "tecnico"
+                ? "No hay servicios que requieran tu acción ahora."
+                : "No hay solicitudes abiertas en el mercado para tu perfil."
+            }
+            filas={
+              lugar === "tecnico"
+                ? servicios.slice(0, 6).map((h) => ({
+                    key: h.servicio_id,
+                    to: `/proveedor/servicios/${h.servicio_id}`,
+                    titulo: h.titulo,
+                    meta: [h.cliente, tituloEstado(h.estado)].filter(Boolean).join(" · "),
+                  }))
+                : colaMercado.map((s) => ({
+                    key: s.id,
+                    to: "/proveedor/solicitudes",
+                    titulo: s.titulo,
+                    meta: [s.categoria, s.ubicacion?.colonia].filter(Boolean).join(" · "),
+                  }))
+            }
+          />
+          <ColaOperativa
+            titulo="Pendiente de informe"
+            enlace="/proveedor/servicios"
+            enlaceTexto="Servicios"
+            vacio="Ningún servicio espera informe."
+            filas={colaInforme.map((h) => ({
+              key: h.servicio_id,
+              to: `/proveedor/servicios/${h.servicio_id}`,
+              titulo: h.titulo,
+              meta: tituloEstado(h.estado),
+            }))}
+          />
+        </div>
+        <aside className="tablero-lateral">
+          <BarrasInicio
+            titulo="Demanda del mercado"
+            descripcion="Solicitudes abiertas por categoría"
+            datos={categorias}
+            vacio="No hay solicitudes abiertas en el mercado."
+          />
+        </aside>
       </div>
-      <p>
-        <Link to={enlaceRapido}>Ir al módulo principal →</Link>
-      </p>
     </section>
+  );
+}
+
+function ColaOperativa({
+  titulo,
+  enlace,
+  enlaceTexto,
+  vacio,
+  filas,
+}: {
+  titulo: string;
+  enlace: string;
+  enlaceTexto: string;
+  vacio: string;
+  filas: { key: string; to: string; titulo: string; meta: string }[];
+}) {
+  return (
+    <article className="panel-dash">
+      <header className="tablero-cola-cab">
+        <h2>{titulo}</h2>
+        <Link to={enlace}>{enlaceTexto} →</Link>
+      </header>
+      {filas.length === 0 ? (
+        <p className="tablero-cola-vacio">{vacio}</p>
+      ) : (
+        <ul className="tablero-cola">
+          {filas.map((fila) => (
+            <li key={fila.key}>
+              <Link to={fila.to}>
+                <strong>{fila.titulo}</strong>
+                <span>{fila.meta}</span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
   );
 }
 

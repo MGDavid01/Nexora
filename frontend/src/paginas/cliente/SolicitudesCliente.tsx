@@ -62,8 +62,8 @@ const CATEGORIAS_SUGERIDAS = ["Soporte técnico", "Redes", "Software", "Hardware
 type ColSolicitud = "solicitud" | "estado" | "categoria" | "creada" | "acciones";
 
 const COLUMNAS: ColumnaLista<ColSolicitud>[] = [
-  { id: "solicitud", etiqueta: "Solicitud", ancho: "32%" },
   { id: "estado", etiqueta: "Estado", ancho: "13%" },
+  { id: "solicitud", etiqueta: "Solicitud", ancho: "32%" },
   { id: "categoria", etiqueta: "Categoría", ancho: "16%" },
   { id: "creada", etiqueta: "Creada", ancho: "17%", alinear: "derecha" },
   { id: "acciones", etiqueta: "Acciones", ancho: "22%", ordenable: false },
@@ -182,12 +182,23 @@ export function SolicitudesCliente() {
         {error ? <AvisoLista tono="error">{error}</AvisoLista> : null}
         <ListaScroll>
           {cargando ? (
-            <EstadoLista>Cargando…</EstadoLista>
+            <EstadoLista variante="carga">Cargando solicitudes</EstadoLista>
           ) : visibles.length === 0 ? (
             solicitudes.length === 0 ? (
-              <EstadoLista>Aún no tienes solicitudes.</EstadoLista>
+              <EstadoLista
+                variante="vacio"
+                titulo="Aún no tienes solicitudes"
+                accion={
+                  <Button type="button" size="sm" onClick={() => setPublicar(true)}>
+                    <PlusIcon data-icon="inline-start" />
+                    Publicar solicitud
+                  </Button>
+                }
+              >
+                Publica el soporte que necesitas para recibir cotizaciones.
+              </EstadoLista>
             ) : (
-              <EstadoLista onRestablecer={restablecer}>
+              <EstadoLista variante="filtro" titulo="Nada coincide" onRestablecer={restablecer}>
                 {busqueda.trim()
                   ? `Ninguna solicitud coincide con «${busqueda.trim()}».`
                   : "Ninguna solicitud está en este filtro."}
@@ -200,6 +211,9 @@ export function SolicitudesCliente() {
                 return (
                   <FilaLista key={s.id} onAbrir={() => navigate(`/cliente/solicitudes/${s.id}`)}>
                     <td>
+                      <Pastilla tono={tonoEstadoSolicitud(s.estado)}>{tituloEstado(s.estado)}</Pastilla>
+                    </td>
+                    <td>
                       <CeldaPrincipal
                         titulo={s.titulo}
                         meta={
@@ -208,9 +222,6 @@ export function SolicitudesCliente() {
                             : recortar(s.descripcion)
                         }
                       />
-                    </td>
-                    <td>
-                      <Pastilla tono={tonoEstadoSolicitud(s.estado)}>{tituloEstado(s.estado)}</Pastilla>
                     </td>
                     <td>{s.categoria}</td>
                     <td className="vl-derecha"><CeldaFecha iso={s.creado_en} /></td>

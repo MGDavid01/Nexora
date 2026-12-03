@@ -72,11 +72,11 @@ function PlanoMini({ etiqueta }: { etiqueta: string }) {
     <svg viewBox="0 0 160 160" role="img" aria-label={etiqueta}>
       <rect width="160" height="160" fill="var(--superficie-suave, #e4eef6)" />
       <path fill="none" stroke="var(--powder, #4584b6)" strokeWidth="7" d="M0 48h160M0 112h160M42 0v160M108 0v160" />
-      <path fill="none" stroke="var(--nx-accent, #e24a1a)" strokeWidth="4" d="M0 78h160" />
+      <path fill="none" stroke="var(--cerulean, #306998)" strokeWidth="4" d="M0 78h160" />
       <rect x="18" y="18" width="38" height="22" fill="var(--borde, #d7e4ee)" />
       <rect x="54" y="58" width="44" height="16" fill="var(--borde, #d7e4ee)" />
       <rect x="118" y="88" width="28" height="36" fill="var(--borde, #d7e4ee)" />
-      <circle cx="80" cy="80" r="9" fill="var(--nx-accent, #e24a1a)" stroke="var(--nx-ink, #1a221c)" strokeWidth="2" />
+      <circle cx="80" cy="80" r="9" fill="var(--pollen, #ffd43b)" stroke="var(--onyx, #0a0a0a)" strokeWidth="2" />
     </svg>
   );
 }

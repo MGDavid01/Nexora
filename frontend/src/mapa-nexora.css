@@ -2,7 +2,7 @@
 
 .leaflet-container {
   font-family: var(--fuente-cuerpo);
-  background: color-mix(in srgb, var(--nx-surface) 70%, #c5d0c4);
+  background: color-mix(in srgb, var(--nx-surface) 70%, #c5d4e0);
   color: var(--nx-ink);
 }
 
@@ -66,9 +66,9 @@
   height: 22px;
   border-radius: 50% 50% 50% 0;
   transform: rotate(-45deg);
-  background: var(--nx-accent);
+  background: var(--cerulean);
   border: 2px solid var(--nx-raised);
-  box-shadow: 0 2px 8px rgb(26 34 28 / 35%);
+  box-shadow: 0 2px 8px rgb(10 10 10 / 35%);
 }
 
 .mapa-caso-envoltura,
@@ -111,27 +111,27 @@
 }
 
 .sol-pin svg path {
-  fill: var(--nx-accent);
+  fill: var(--cerulean);
 }
 
 .sol-pin-activa svg path {
-  fill: var(--nx-ink);
+  fill: var(--pollen);
 }
 
 .sol-pin span {
-  color: var(--nx-accent-ink);
+  color: #fff;
 }
 
 .sol-pin-activa span {
-  color: var(--nx-raised);
+  color: #0a0a0a;
 }
 
 .sol-mapa-card-activa {
-  border-color: var(--nx-accent) !important;
+  border-color: var(--cerulean) !important;
   background: var(--nx-accent-soft) !important;
 }
 
 .sol-mapa-card-activa .sol-mapa-num {
-  background: var(--nx-accent) !important;
-  color: var(--nx-accent-ink) !important;
+  background: var(--pollen) !important;
+  color: #0a0a0a !important;
 }

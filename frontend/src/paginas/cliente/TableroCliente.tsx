@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { LuArrowUpRight, LuFileCheck, LuInbox, LuTimer, LuWrench } from "react-icons/lu";
 import { Link } from "react-router-dom";
-import { useAdminTopbarTitulo } from "../../admin/AdminTopbar";
+import { useAdminTopbarAcciones, useAdminTopbarSubtitulo, useAdminTopbarTitulo } from "../../admin/AdminTopbar";
+import { Button } from "@/components/ui/button";
 import { BarraScroll } from "../../components/BarraScroll";
 import {
   cotizacionesSolicitud,
@@ -29,7 +30,17 @@ export function TableroCliente() {
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
 
-  useAdminTopbarTitulo("Panel de control");
+  useAdminTopbarTitulo("Inicio");
+  useAdminTopbarSubtitulo("Elige cotizaciones, califica servicios o publica una solicitud.");
+  const accionesInicio = useMemo(
+    () => (
+      <Button asChild size="sm">
+        <Link to="/cliente/solicitudes">Ir a solicitudes</Link>
+      </Button>
+    ),
+    [],
+  );
+  useAdminTopbarAcciones(accionesInicio);
 
   useEffect(() => {
     let activo = true;

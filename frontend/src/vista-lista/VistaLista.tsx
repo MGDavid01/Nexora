@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Desplegable } from "../components/Desplegable";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useAccionesEnTopbar, useEnAdminShell } from "../admin/AdminTopbar";
+import { useAccionesEnTopbar, useAdminTopbarSubtitulo, useEnAdminShell } from "../admin/AdminTopbar";
 import { BarraScroll } from "../components/BarraScroll";
 import { fechaDia, horaCorta } from "../utilidades/formato";
 import { inicialesDe, tonoDeTexto, type Orden } from "./orden";
@@ -36,6 +36,7 @@ export function VistaLista({
   className?: string;
 }) {
   const enAdmin = useAccionesEnTopbar(acciones ?? null);
+  useAdminTopbarSubtitulo(enAdmin && typeof descripcion === "string" ? descripcion : null);
   return (
     <section
       className={cn("vista-lista", enAdmin ? "hub-page vista-lista-admin" : "vista-lista-sesion", className)}
@@ -395,24 +396,61 @@ export function Ausente({ titulo }: { titulo?: string }) {
   );
 }
 
-/** Mensaje centrado para carga, vacío o filtro sin resultados. */
+export type VarianteEstadoLista = "carga" | "vacio" | "error" | "filtro";
+
+/** Carga (esqueleto), vacío que enseña el siguiente paso, error con reintento o filtro sin resultados. */
 export function EstadoLista({
+  variante,
+  titulo,
   children,
   onRestablecer,
   textoRestablecer = "Restablecer filtros",
+  onReintentar,
+  accion,
 }: {
-  children: ReactNode;
+  variante?: VarianteEstadoLista;
+  titulo?: string;
+  children?: ReactNode;
   onRestablecer?: () => void;
   textoRestablecer?: string;
+  onReintentar?: () => void;
+  accion?: ReactNode;
 }) {
+  const textoPlano = typeof children === "string" ? children : "";
+  const modo: VarianteEstadoLista =
+    variante ??
+    (onRestablecer ? "filtro" : onReintentar ? "error" : /cargando/i.test(textoPlano) ? "carga" : "vacio");
+
+  if (modo === "carga") {
+    return (
+      <div className="vl-esqueleto" aria-busy="true" aria-live="polite">
+        <span className="sr-only">{textoPlano || "Cargando"}</span>
+        {Array.from({ length: 6 }, (_, i) => (
+          <div key={i} className="vl-esqueleto-fila">
+            <span className="vl-esqueleto-hueso vl-esqueleto-hueso-a" />
+            <span className="vl-esqueleto-hueso vl-esqueleto-hueso-b" />
+            <span className="vl-esqueleto-hueso vl-esqueleto-hueso-c" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
-    <div className="vl-vacio">
-      <p>{children}</p>
+    <div className={cn("vl-vacio", `vl-vacio-${modo}`)} role={modo === "error" ? "alert" : "status"}>
+      {titulo ? <p className="vl-vacio-titulo">{titulo}</p> : null}
+      {children ? <p className="vl-vacio-cuerpo">{children}</p> : null}
       {onRestablecer ? (
         <button type="button" data-slot="vl-boton-texto" className="vl-btn-texto" onClick={onRestablecer}>
           {textoRestablecer}
         </button>
       ) : null}
+      {onReintentar ? (
+        <button type="button" data-slot="vl-boton-texto" className="vl-btn-texto" onClick={onReintentar}>
+          Reintentar
+        </button>
+      ) : null}
+      {accion ? <div className="vl-vacio-accion">{accion}</div> : null}
     </div>
   );
 }

@@ -469,7 +469,7 @@ export function MetricasAdmin() {
       {error ? <AvisoLista tono="error">{error}</AvisoLista> : null}
       <ListaScroll>
         {cargando ? (
-          <EstadoLista>Cargando métricas…</EstadoLista>
+          <EstadoLista variante="carga">Cargando métricas</EstadoLista>
         ) : (
           <div className="metricas-cuerpo">
             <section className="metricas-zona" aria-labelledby="metricas-ritmo">

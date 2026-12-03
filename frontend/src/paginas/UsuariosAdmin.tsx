@@ -13,9 +13,9 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Desplegable } from "../components/Desplegable";
-import { useAdminTopbarAcciones } from "../admin/AdminTopbar";
+import { useAdminTopbarAcciones, useAdminTopbarSubtitulo } from "../admin/AdminTopbar";
 import { ConversionesAdmin } from "./admin/AdminExtension";
-import { ListaScroll } from "../vista-lista/VistaLista";
+import { EstadoLista, ListaScroll } from "../vista-lista/VistaLista";
 import "../usuarios-admin.css";
 import "../usuarios-v2.css";
 
@@ -81,6 +81,7 @@ export function UsuariosAdmin() {
     [],
   );
   useAdminTopbarAcciones(accionesTopbar);
+  useAdminTopbarSubtitulo("Padrón de negocios, empresas y administradores. Alta, sanciones y baja.");
 
   const perfiles = useMemo(() => agruparPerfiles(cuentas), [cuentas]);
 
@@ -290,18 +291,28 @@ export function UsuariosAdmin() {
 
           <ListaScroll>
           {cargando ? (
-            <p className="vacio">Cargando padrón…</p>
+            <EstadoLista variante="carga">Cargando padrón</EstadoLista>
           ) : cuentasVisibles.length === 0 ? (
-            <div className="vacio">
-              <p>
+            cuentas.length === 0 ? (
+              <EstadoLista
+                variante="vacio"
+                titulo="Padrón vacío"
+                accion={
+                  <Button type="button" size="sm" onClick={() => setAltaAbierta(true)}>
+                    <UserPlusIcon data-icon="inline-start" />
+                    Registrar
+                  </Button>
+                }
+              >
+                Da de alta un negocio, una empresa o un administrador para empezar.
+              </EstadoLista>
+            ) : (
+              <EstadoLista variante="filtro" titulo="Nada coincide" onRestablecer={restablecerFiltros}>
                 {busqueda.trim()
                   ? `Ninguna cuenta coincide con «${busqueda.trim()}».`
                   : "Ninguna cuenta está en este filtro."}
-              </p>
-              <button type="button" className="btn-texto" onClick={restablecerFiltros}>
-                Restablecer filtros
-              </button>
-            </div>
+              </EstadoLista>
+            )
           ) : (
             <table>
               <thead>

@@ -254,14 +254,20 @@ export function AuditoriaAdmin() {
       {error ? <AvisoLista tono="error">{error}</AvisoLista> : null}
       <ListaScroll>
         {cargando ? (
-          <EstadoLista>Cargando auditoría…</EstadoLista>
+          <EstadoLista variante="carga">Cargando auditoría</EstadoLista>
         ) : (
           <div>
             {visibles.length === 0 ? (
               eventos.length === 0 && !filtrosActivos ? (
-                <EstadoLista>Cuando se registren acciones, aparecerán aquí.</EstadoLista>
+                <EstadoLista variante="vacio" titulo="Sin eventos todavía">
+                  Cuando se registren acciones de administración, aparecerán aquí.
+                </EstadoLista>
               ) : (
-                <EstadoLista onRestablecer={filtrosActivos ? restablecer : undefined}>
+                <EstadoLista
+                  variante="filtro"
+                  titulo="Nada coincide"
+                  onRestablecer={filtrosActivos ? restablecer : undefined}
+                >
                   {busqueda.trim()
                     ? `Ningún evento coincide con «${busqueda.trim()}».`
                     : "Ningún evento está en este filtro."}

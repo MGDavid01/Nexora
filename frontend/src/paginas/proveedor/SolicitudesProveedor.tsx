@@ -155,12 +155,14 @@ export function SolicitudesProveedor() {
         </div>
         <aside className="sol-mapa-lista" aria-label="Solicitudes en Tijuana">
           {cargando ? (
-            <EstadoLista>Cargando…</EstadoLista>
+            <EstadoLista variante="carga">Cargando mercado</EstadoLista>
           ) : visibles.length === 0 ? (
             enTijuana.length === 0 ? (
-              <EstadoLista>No hay solicitudes en Tijuana para tu perfil.</EstadoLista>
+              <EstadoLista variante="vacio" titulo="Mercado vacío en Tijuana">
+                No hay solicitudes abiertas para las categorías de tu perfil.
+              </EstadoLista>
             ) : (
-              <EstadoLista onRestablecer={restablecer}>
+              <EstadoLista variante="filtro" titulo="Nada coincide" onRestablecer={restablecer}>
                 {busqueda.trim()
                   ? `Ninguna solicitud coincide con «${busqueda.trim()}».`
                   : "Ninguna solicitud está en este filtro."}

@@ -339,10 +339,11 @@
   padding: 0 10px;
   background: var(--vl-raised);
   border-bottom: 1px solid var(--vl-line);
+  box-shadow: 0 1px 0 var(--vl-line);
   color: var(--vl-muted);
   font-size: 12px;
-  font-weight: 400;
-  letter-spacing: normal;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   text-transform: none;
   text-align: left;
   white-space: nowrap;
@@ -545,11 +546,10 @@
   align-items: center;
   flex: none;
   height: 20px;
-  padding: 0 7px;
-  border-radius: 3px;
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -596,7 +596,10 @@
 }
 
 .vl-vacio {
-  padding: 40px 24px;
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 48px 24px;
   border-bottom: 1px solid var(--vl-line);
   color: var(--vl-muted);
   font-size: 13px;
@@ -606,10 +609,70 @@
 
 .vl-vacio p {
   margin: 0;
+  max-width: 42ch;
+}
+
+.vl-vacio-titulo {
+  color: var(--vl-ink);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+
+.vl-vacio-cuerpo {
+  line-height: 1.45;
+}
+
+.vl-vacio-error {
+  background: var(--vl-warn-bg);
+  color: var(--vl-warn);
+}
+
+.vl-vacio-accion {
+  margin-top: 8px;
 }
 
 .vl-vacio .vl-btn-texto {
-  margin-top: 8px;
+  margin-top: 4px;
+}
+
+.vl-esqueleto {
+  display: grid;
+  gap: 0;
+  padding: 4px 0 8px;
+  background: var(--vl-surface);
+}
+
+.vl-esqueleto-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(5rem, 0.6fr) minmax(6rem, 0.7fr);
+  gap: 16px;
+  align-items: center;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--vl-line);
+}
+
+.vl-esqueleto-hueso {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--vl-line) 70%, var(--vl-raised));
+  animation: vl-hueso 1.2s ease-in-out infinite;
+}
+
+.vl-esqueleto-hueso-a { width: 72%; }
+.vl-esqueleto-hueso-b { width: 58%; }
+.vl-esqueleto-hueso-c { width: 46%; justify-self: end; }
+
+.vl-esqueleto-fila:nth-child(2) .vl-esqueleto-hueso { animation-delay: 80ms; }
+.vl-esqueleto-fila:nth-child(3) .vl-esqueleto-hueso { animation-delay: 160ms; }
+.vl-esqueleto-fila:nth-child(4) .vl-esqueleto-hueso { animation-delay: 240ms; }
+.vl-esqueleto-fila:nth-child(5) .vl-esqueleto-hueso { animation-delay: 320ms; }
+.vl-esqueleto-fila:nth-child(6) .vl-esqueleto-hueso { animation-delay: 400ms; }
+
+@keyframes vl-hueso {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
 }
 
 .vista-lista .vl-btn-texto {

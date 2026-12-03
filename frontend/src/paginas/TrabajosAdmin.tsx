@@ -246,12 +246,16 @@ export function TrabajosAdmin() {
       {errorGlobal ? <AvisoLista tono="error">{errorGlobal}</AvisoLista> : null}
       <ListaScroll>
         {cargando ? (
-          <EstadoLista>Cargando casos…</EstadoLista>
+          <EstadoLista variante="carga">Cargando casos</EstadoLista>
         ) : visibles.length === 0 ? (
           hayFiltros ? (
-            <EstadoLista onRestablecer={restablecer}>Sin casos con estos filtros.</EstadoLista>
+            <EstadoLista variante="filtro" titulo="Sin casos con estos filtros" onRestablecer={restablecer}>
+              Cambia etapa, reclamación o marca, o restablece para ver todo el padrón.
+            </EstadoLista>
           ) : (
-            <EstadoLista>Aún no hay casos que mostrar.</EstadoLista>
+            <EstadoLista variante="vacio" titulo="Aún no hay casos">
+              Cuando existan solicitudes, aparecerán aquí como expediente.
+            </EstadoLista>
           )
         ) : (
           <TablaLista columnas={COLUMNAS} orden={orden}>

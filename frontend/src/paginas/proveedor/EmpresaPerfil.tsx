@@ -174,12 +174,14 @@ export function EquipoProveedor() {
       {!error && aviso ? <AvisoLista tono="ok">{aviso}</AvisoLista> : null}
       <ListaScroll>
         {cargando ? (
-          <EstadoLista>Cargando…</EstadoLista>
+          <EstadoLista variante="carga">Cargando equipo</EstadoLista>
         ) : visibles.length === 0 ? (
           usuarios.length === 0 ? (
-            <EstadoLista>Aún no hay usuarios en el equipo.</EstadoLista>
+            <EstadoLista variante="vacio" titulo="Aún no hay usuarios en el equipo">
+              Da de alta al personal para asignar servicios y categorías.
+            </EstadoLista>
           ) : (
-            <EstadoLista onRestablecer={restablecer}>
+            <EstadoLista variante="filtro" titulo="Nada coincide" onRestablecer={restablecer}>
               {busqueda.trim()
                 ? `Ningún usuario coincide con «${busqueda.trim()}».`
                 : "Ningún usuario está en este filtro."}

@@ -309,12 +309,14 @@ export function DispositivosAdmin() {
       {avisoVisible ? <AvisoLista tono={avisoVisible.tono}>{avisoVisible.texto}</AvisoLista> : null}
       <ListaScroll>
         {cargando ? (
-          <EstadoLista>Cargando dispositivos…</EstadoLista>
+          <EstadoLista variante="carga">Cargando dispositivos</EstadoLista>
         ) : visibles.length === 0 ? (
           items.length === 0 ? (
-            <EstadoLista>Da de alta un ESP32 en el pool para asignarlo a un perfil.</EstadoLista>
+            <EstadoLista variante="vacio" titulo="Pool de dispositivos vacío">
+              Da de alta un ESP32 en el pool para asignarlo a un perfil.
+            </EstadoLista>
           ) : (
-            <EstadoLista onRestablecer={restablecer}>
+            <EstadoLista variante="filtro" titulo="Nada coincide" onRestablecer={restablecer}>
               {busqueda.trim()
                 ? `Ningún dispositivo coincide con «${busqueda.trim()}».`
                 : "Ningún dispositivo está en este filtro."}

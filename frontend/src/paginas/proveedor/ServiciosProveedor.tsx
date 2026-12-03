@@ -43,15 +43,15 @@ type ColServicio = "servicio" | "estado" | "costo" | "creado";
 type ColServicioAccion = ColServicio | "accion";
 
 const COLUMNAS: ColumnaLista<ColServicio>[] = [
-  { id: "servicio", etiqueta: "Servicio", ancho: "40%" },
   { id: "estado", etiqueta: "Estado", ancho: "18%" },
+  { id: "servicio", etiqueta: "Servicio", ancho: "40%" },
   { id: "costo", etiqueta: "Costo", ancho: "18%", alinear: "derecha" },
   { id: "creado", etiqueta: "Creado", ancho: "24%", alinear: "derecha" },
 ];
 
 const COLUMNAS_CON_ACCION: ColumnaLista<ColServicioAccion>[] = [
-  { id: "servicio", etiqueta: "Servicio", ancho: "34%" },
   { id: "estado", etiqueta: "Estado", ancho: "16%" },
+  { id: "servicio", etiqueta: "Servicio", ancho: "34%" },
   { id: "costo", etiqueta: "Costo", ancho: "14%", alinear: "derecha" },
   { id: "creado", etiqueta: "Creado", ancho: "18%", alinear: "derecha" },
   { id: "accion", etiqueta: "Acción", ancho: "18%", ordenable: false },
@@ -317,12 +317,14 @@ function TablaServicios({
       {!error && aviso ? <AvisoLista tono="ok">{aviso}</AvisoLista> : null}
       <ListaScroll>
         {cargando ? (
-          <EstadoLista>Cargando…</EstadoLista>
+          <EstadoLista variante="carga">Cargando servicios</EstadoLista>
         ) : visibles.length === 0 ? (
           filas.length === 0 ? (
-            <EstadoLista>{vacio}</EstadoLista>
+            <EstadoLista variante="vacio" titulo="Nada en esta cola">
+              {vacio}
+            </EstadoLista>
           ) : (
-            <EstadoLista onRestablecer={restablecer}>
+            <EstadoLista variante="filtro" titulo="Nada coincide" onRestablecer={restablecer}>
               {busqueda.trim()
                 ? `Ningún servicio coincide con «${busqueda.trim()}».`
                 : "Ningún servicio está en este filtro."}
@@ -343,14 +345,14 @@ function TablaServicios({
                   }
                 >
                   <td>
+                    <Pastilla tono={tonoEstadoServicio(i.estado)}>{tituloEstado(i.estado)}</Pastilla>
+                  </td>
+                  <td>
                     <CeldaPrincipal
                       titulo={i.titulo}
                       meta={i.meta}
                       avatar={i.cliente ? { nombre: i.cliente } : undefined}
                     />
-                  </td>
-                  <td>
-                    <Pastilla tono={tonoEstadoServicio(i.estado)}>{tituloEstado(i.estado)}</Pastilla>
                   </td>
                   <td className="vl-derecha">{dineroMxn(i.costo_mxn)}</td>
                   <td className="vl-derecha"><CeldaFecha iso={i.creado_en} /></td>

@@ -1,4 +1,4 @@
-/* Acceso: bitácora de campo · panel oscuro + formulario en papel. */
+/* Acceso: panel ónix + formulario. Identidad Nexora (cerúleo / polen). */
 
 .login {
   position: fixed;
@@ -47,7 +47,7 @@
 }
 
 .login-resaltado {
-  color: var(--nx-accent);
+  color: var(--pollen);
 }
 
 .login-subtitulo {
@@ -78,7 +78,7 @@
 
 .login-ventajas svg {
   flex-shrink: 0;
-  color: var(--nx-accent);
+  color: var(--pollen);
 }
 
 .login-marca-pie {
@@ -159,8 +159,8 @@
 }
 
 .login-entrada:focus-within {
-  border-color: var(--nx-accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--nx-accent) 22%, transparent);
+  border-color: var(--cerulean);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--cerulean) 22%, transparent);
 }
 
 .login .login-entrada input {
@@ -191,7 +191,7 @@
 }
 
 .login .login-ojo:hover {
-  color: var(--nx-accent);
+  color: var(--cerulean);
   background: var(--nx-accent-soft);
 }
 
@@ -209,15 +209,15 @@
   padding: 0.7rem 1rem;
   border: 0;
   border-radius: var(--nx-radius);
-  background: var(--nx-accent);
-  color: var(--nx-accent-ink);
+  background: var(--cerulean);
+  color: #fff;
   font-weight: 700;
   cursor: pointer;
   transition: background var(--nx-motion);
 }
 
 .login .login-boton:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--nx-accent) 86%, #000);
+  background: color-mix(in srgb, var(--cerulean) 82%, #0a0a0a);
 }
 
 .login .login-boton svg {
@@ -235,7 +235,7 @@
 }
 
 .login-pie a {
-  color: var(--nx-accent);
+  color: var(--cerulean);
   font-weight: 650;
   text-decoration: none;
 }

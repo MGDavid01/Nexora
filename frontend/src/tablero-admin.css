@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════
    Panel de control del administrador — sistema de diseño propio
    Tokens semánticos (fondo / card / borde / acento / tonos).
-   Tipografía operativa: Source Sans 3 (--fuente-cuerpo).
+   Tipografía operativa: Manrope (--fuente-cuerpo).
    ═══════════════════════════════════════════════════════════════ */
 
 .marco-sesion main:has(.vista-inicio) {

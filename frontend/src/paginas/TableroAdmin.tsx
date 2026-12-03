@@ -12,7 +12,7 @@ import {
   LuWrench,
 } from "react-icons/lu";
 import { Link } from "react-router-dom";
-import { useAdminTopbarAcciones, useAdminTopbarTitulo } from "../admin/AdminTopbar";
+import { useAdminTopbarAcciones, useAdminTopbarSubtitulo, useAdminTopbarTitulo } from "../admin/AdminTopbar";
 import { BarraScroll } from "../components/BarraScroll";
 import { obtenerTableroAdmin, type InicioAdmin, type SerieAltas, type SerieComision } from "../api";
 import "../tablero-admin.css";
@@ -193,7 +193,8 @@ export function TableroAdmin() {
 
   const decididas = datos.cotizaciones_aceptadas + datos.cotizaciones_rechazadas;
   const tasaAceptacion = decididas > 0 ? Math.round((datos.cotizaciones_aceptadas / decididas) * 100) : null;
-  useAdminTopbarTitulo("Panel de control");
+  useAdminTopbarTitulo("Inicio");
+  useAdminTopbarSubtitulo("Salud del marketplace: casos en curso, plazos y padrón.");
 
   const accionesTopbar = useMemo(
     () => (

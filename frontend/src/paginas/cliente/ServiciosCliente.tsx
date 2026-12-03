@@ -52,22 +52,22 @@ type ColHistorial = "servicio" | "estado" | "costo" | "fecha";
 type ColEquipo = "equipo" | "estado" | "acciones";
 
 const COLUMNAS_SERVICIO: ColumnaLista<ColServicio>[] = [
-  { id: "servicio", etiqueta: "Servicio", ancho: "40%" },
   { id: "estado", etiqueta: "Estado", ancho: "18%" },
+  { id: "servicio", etiqueta: "Servicio", ancho: "40%" },
   { id: "costo", etiqueta: "Costo", ancho: "20%", alinear: "derecha" },
   { id: "creado", etiqueta: "Creado", ancho: "22%", alinear: "derecha" },
 ];
 
 const COLUMNAS_HISTORIAL: ColumnaLista<ColHistorial>[] = [
-  { id: "servicio", etiqueta: "Servicio", ancho: "40%" },
   { id: "estado", etiqueta: "Estado", ancho: "16%" },
+  { id: "servicio", etiqueta: "Servicio", ancho: "40%" },
   { id: "costo", etiqueta: "Costo", ancho: "20%", alinear: "derecha" },
   { id: "fecha", etiqueta: "Fecha", ancho: "24%", alinear: "derecha" },
 ];
 
 const COLUMNAS_EQUIPO: ColumnaLista<ColEquipo>[] = [
-  { id: "equipo", etiqueta: "Equipo", ancho: "52%" },
   { id: "estado", etiqueta: "Estado", ancho: "26%" },
+  { id: "equipo", etiqueta: "Equipo", ancho: "52%" },
   { id: "acciones", etiqueta: "Acciones", ancho: "22%", ordenable: false },
 ];
 
@@ -161,15 +161,18 @@ export function ServiciosCliente() {
       {error ? <AvisoLista tono="error">{error}</AvisoLista> : null}
       <ListaScroll>
         {cargando ? (
-          <EstadoLista>Cargando…</EstadoLista>
+          <EstadoLista variante="carga">Cargando servicios</EstadoLista>
         ) : visibles.length === 0 ? (
           items.length === 0 ? (
-            <EstadoLista>
-              No hay servicios activos.{" "}
-              <Link to="/cliente/solicitudes">Ver solicitudes</Link>
+            <EstadoLista
+              variante="vacio"
+              titulo="No hay servicios activos"
+              accion={<Link to="/cliente/solicitudes">Ver solicitudes</Link>}
+            >
+              Cuando aceptes una cotización, el trabajo aparece aquí hasta el cierre.
             </EstadoLista>
           ) : (
-            <EstadoLista onRestablecer={restablecer}>
+            <EstadoLista variante="filtro" titulo="Nada coincide" onRestablecer={restablecer}>
               {busqueda.trim()
                 ? `Ningún servicio coincide con «${busqueda.trim()}».`
                 : "Ningún servicio está en este filtro."}
@@ -180,14 +183,14 @@ export function ServiciosCliente() {
             {visibles.map((i) => (
               <FilaLista key={i.servicio_id} onAbrir={() => navigate(`/cliente/servicios/${i.servicio_id}`)}>
                 <td>
+                  <Pastilla tono={tonoEstadoServicio(i.estado)}>{tituloEstado(i.estado)}</Pastilla>
+                </td>
+                <td>
                   <CeldaPrincipal
                     titulo={i.titulo}
                     meta={metaServicio(i, "cliente")}
                     avatar={i.proveedor ? { nombre: i.proveedor } : undefined}
                   />
-                </td>
-                <td>
-                  <Pastilla tono={tonoEstadoServicio(i.estado)}>{tituloEstado(i.estado)}</Pastilla>
                 </td>
                 <td className="vl-derecha">{dineroMxn(i.costo_mxn)}</td>
                 <td className="vl-derecha"><CeldaFecha iso={i.creado_en} /></td>
@@ -281,12 +284,14 @@ export function HistorialCliente() {
       {error ? <AvisoLista tono="error">{error}</AvisoLista> : null}
       <ListaScroll>
         {cargando ? (
-          <EstadoLista>Cargando…</EstadoLista>
+          <EstadoLista variante="carga">Cargando historial</EstadoLista>
         ) : visibles.length === 0 ? (
           items.length === 0 ? (
-            <EstadoLista>Sin servicios cerrados todavía.</EstadoLista>
+            <EstadoLista variante="vacio" titulo="Sin servicios cerrados todavía">
+              El historial se llena cuando un servicio llega al cierre.
+            </EstadoLista>
           ) : (
-            <EstadoLista onRestablecer={restablecer}>
+            <EstadoLista variante="filtro" titulo="Nada coincide" onRestablecer={restablecer}>
               {busqueda.trim()
                 ? `Ningún servicio coincide con «${busqueda.trim()}».`
                 : "Ningún servicio está en este filtro."}
@@ -297,14 +302,14 @@ export function HistorialCliente() {
             {visibles.map((i) => (
               <FilaLista key={i.servicio_id} onAbrir={() => navigate(`/cliente/historial/${i.servicio_id}`)}>
                 <td>
+                  <Pastilla tono={tonoEstadoServicio(i.estado)}>{tituloEstado(i.estado)}</Pastilla>
+                </td>
+                <td>
                   <CeldaPrincipal
                     titulo={i.titulo}
                     meta={metaHistorial(i)}
                     avatar={i.proveedor ? { nombre: i.proveedor } : undefined}
                   />
-                </td>
-                <td>
-                  <Pastilla tono={tonoEstadoServicio(i.estado)}>{tituloEstado(i.estado)}</Pastilla>
                 </td>
                 <td className="vl-derecha">{dineroMxn(i.costo_mxn)}</td>
                 <td className="vl-derecha"><CeldaFecha iso={i.informe?.fecha ?? i.creado_en} /></td>
@@ -397,12 +402,23 @@ export function EquiposCliente() {
         {error ? <AvisoLista tono="error">{error}</AvisoLista> : null}
         <ListaScroll>
           {cargando ? (
-            <EstadoLista>Cargando…</EstadoLista>
+            <EstadoLista variante="carga">Cargando equipos</EstadoLista>
           ) : visibles.length === 0 ? (
             items.length === 0 ? (
-              <EstadoLista>No hay equipos registrados.</EstadoLista>
+              <EstadoLista
+                variante="vacio"
+                titulo="No hay equipos registrados"
+                accion={
+                  <Button type="button" size="sm" onClick={() => setAltaAbierta(true)}>
+                    <PlusIcon data-icon="inline-start" />
+                    Agregar equipo
+                  </Button>
+                }
+              >
+                Registra los equipos de cómputo de tu perfil para vincularlos a una solicitud.
+              </EstadoLista>
             ) : (
-              <EstadoLista onRestablecer={() => setBusqueda("")}>
+              <EstadoLista variante="filtro" titulo="Nada coincide" onRestablecer={() => setBusqueda("")}>
                 {`Ningún equipo coincide con «${busqueda.trim()}».`}
               </EstadoLista>
             )
@@ -411,10 +427,10 @@ export function EquiposCliente() {
               {visibles.map((eq) => (
                 <FilaLista key={eq.id}>
                   <td>
-                    <CeldaPrincipal titulo={eq.nombre} />
+                    <Pastilla tono={tonoEstadoEquipo(eq.estado)}>{tituloEstado(eq.estado)}</Pastilla>
                   </td>
                   <td>
-                    <Pastilla tono={tonoEstadoEquipo(eq.estado)}>{tituloEstado(eq.estado)}</Pastilla>
+                    <CeldaPrincipal titulo={eq.nombre} />
                   </td>
                   <td>
                     {eq.estado === "activo" ? (
