@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Query, Response, status
 
 from app.api.deps import SessionDep, UsuarioActual
 from app.schemas.equipos import EquipoIn, EquipoOut
@@ -10,8 +10,12 @@ router = APIRouter(prefix="/equipos", tags=["equipos"])
 
 
 @router.get("", response_model=list[EquipoOut])
-async def consultar_equipos(session: SessionDep, usuario: UsuarioActual) -> list[EquipoOut]:
-    return await listar_equipos(session, usuario)
+async def consultar_equipos(
+    session: SessionDep,
+    usuario: UsuarioActual,
+    solo_activos: bool = Query(False),
+) -> list[EquipoOut]:
+    return await listar_equipos(session, usuario, solo_activos=solo_activos)
 
 
 @router.post("", response_model=EquipoOut, status_code=status.HTTP_201_CREATED)

@@ -8,6 +8,14 @@ export function tonoEstadoSolicitud(estado: string): TonoPastilla {
   return "neutra";
 }
 
+export function tonoEstadoEquipo(estado: string): TonoPastilla {
+  const k = estado.toLowerCase();
+  if (k === "activo") return "positiva";
+  if (k === "en_mantenimiento") return "alerta";
+  if (k === "inactivo") return "neutra";
+  return "neutra";
+}
+
 export function tonoEstadoCotizacion(estado: string): TonoPastilla {
   const k = estado.toLowerCase();
   if (k === "enviada") return "acento";

@@ -2,10 +2,13 @@ import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react
 import { PlusIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
+  altaEquipo,
   cancelarSolicitud,
   historialPropio,
+  listarEquipos,
   listarSolicitudes,
   publicarSolicitud,
+  type EquipoComputo,
   type Solicitud,
   servicioEstaCerrado,
 } from "../../api";
@@ -41,6 +44,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
@@ -196,7 +200,14 @@ export function SolicitudesCliente() {
                 return (
                   <FilaLista key={s.id} onAbrir={() => navigate(`/cliente/solicitudes/${s.id}`)}>
                     <td>
-                      <CeldaPrincipal titulo={s.titulo} meta={recortar(s.descripcion)} />
+                      <CeldaPrincipal
+                        titulo={s.titulo}
+                        meta={
+                          s.equipos && s.equipos.length > 0
+                            ? `${recortar(s.descripcion)} · ${s.equipos.map((eq) => eq.nombre).join(", ")}`
+                            : recortar(s.descripcion)
+                        }
+                      />
                     </td>
                     <td>
                       <Pastilla tono={tonoEstadoSolicitud(s.estado)}>{tituloEstado(s.estado)}</Pastilla>
@@ -267,6 +278,10 @@ function PublicarSolicitudDialog({
   const [ciudad, setCiudad] = useState("Tijuana");
   const [estado, setEstado] = useState("Baja California");
   const [cp, setCp] = useState("");
+  const [activos, setActivos] = useState<EquipoComputo[]>([]);
+  const [elegidos, setElegidos] = useState<string[]>([]);
+  const [nombreNuevo, setNombreNuevo] = useState("");
+  const [registrando, setRegistrando] = useState(false);
 
   useEffect(() => {
     if (!abierto) {
@@ -278,7 +293,17 @@ function PublicarSolicitudDialog({
       setCiudad("Tijuana");
       setEstado("Baja California");
       setCp("");
+      setActivos([]);
+      setElegidos([]);
+      setNombreNuevo("");
+      setRegistrando(false);
+      return;
     }
+    void listarEquipos({ soloActivos: true })
+      .then(setActivos)
+      .catch((causa) => {
+        setError(causa instanceof Error ? causa.message : "No se pudieron cargar los equipos");
+      });
   }, [abierto]);
 
   function aplicarDireccion(_punto: PuntoMapa, direccion: DireccionMapa | null) {
@@ -301,6 +326,7 @@ function PublicarSolicitudDialog({
         descripcion: texto(fd.get("descripcion")),
         categoria: texto(fd.get("categoria")),
         dirigida_a_perfil_proveedor_id: dirigida || undefined,
+        equipo_ids: elegidos,
         ubicacion: {
           calle_numero: texto(fd.get("calle_numero")),
           colonia: texto(fd.get("colonia")),
@@ -325,7 +351,10 @@ function PublicarSolicitudDialog({
       >
         <DialogHeader className="gap-1 border-b px-6 py-5">
           <DialogTitle>Nueva solicitud</DialogTitle>
-          <DialogDescription>Describe el soporte que necesitas y la ubicación del servicio.</DialogDescription>
+          <DialogDescription>
+            Describe el soporte. Puedes registrar un equipo (nace activo) y luego vincular los activos a esta
+            solicitud.
+          </DialogDescription>
         </DialogHeader>
         <form className="flex min-h-0 flex-1 flex-col" onSubmit={(e) => void onSubmit(e)}>
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
@@ -347,6 +376,77 @@ function PublicarSolicitudDialog({
                   ))}
                 </datalist>
               </Field>
+              <FieldSet>
+                <FieldLegend>Equipos a vincular</FieldLegend>
+                <p className="ayuda">
+                  Solo aparecen equipos activos. Al publicar pasan a en mantenimiento. Un equipo no puede estar en
+                  dos solicitudes abiertas.
+                </p>
+                {activos.length === 0 ? (
+                  <p className="ayuda">Aún no hay equipos activos. Registra uno abajo y luego márcalo.</p>
+                ) : (
+                  <ul className="cl-equipos-vincular">
+                    {activos.map((eq) => {
+                      const marcado = elegidos.includes(eq.id);
+                      return (
+                        <li key={eq.id}>
+                          <label className="cl-equipo-opcion">
+                            <Checkbox
+                              checked={marcado}
+                              onCheckedChange={(valor) => {
+                                const on = valor === true;
+                                setElegidos((prev) =>
+                                  on ? [...prev, eq.id] : prev.filter((id) => id !== eq.id),
+                                );
+                              }}
+                            />
+                            <span>{eq.nombre}</span>
+                          </label>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+                <Field>
+                  <FieldLabel htmlFor="sol-nuevo-equipo">Registrar equipo (nace activo)</FieldLabel>
+                  <div className="cl-alta-equipo-inline">
+                    <Input
+                      id="sol-nuevo-equipo"
+                      value={nombreNuevo}
+                      onChange={(e) => setNombreNuevo(e.target.value)}
+                      maxLength={120}
+                      placeholder="Ej. Laptop del almacén"
+                      autoComplete="off"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={registrando || !nombreNuevo.trim()}
+                      onClick={() => {
+                        void (async () => {
+                          const nombre = nombreNuevo.trim();
+                          if (!nombre) return;
+                          setRegistrando(true);
+                          setError("");
+                          try {
+                            const creado = await altaEquipo(nombre);
+                            setActivos((prev) =>
+                              [...prev, creado].sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
+                            );
+                            setNombreNuevo("");
+                          } catch (causa) {
+                            setError(causa instanceof Error ? causa.message : "No se pudo registrar el equipo");
+                          } finally {
+                            setRegistrando(false);
+                          }
+                        })();
+                      }}
+                    >
+                      {registrando ? "Registrando…" : "Registrar"}
+                    </Button>
+                  </div>
+                </Field>
+              </FieldSet>
               {proveedores.length > 0 ? (
                 <Field>
                   <FieldLabel htmlFor="sol-dirigida">Solicitar para (opcional)</FieldLabel>

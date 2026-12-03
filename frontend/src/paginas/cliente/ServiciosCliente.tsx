@@ -12,6 +12,7 @@ import {
   servicioEstaActivo,
 } from "../../api";
 import { dineroMxn, esPendienteInforme, proximoPasoServicio, tituloEstado } from "../../utilidades/formato";
+import { tonoEstadoEquipo } from "./estado-tonos";
 import { ServicioDetalle } from "../flujo/ServicioDetalle";
 import { recortar, tonoEstadoServicio } from "../flujo/servicio-ui";
 import {
@@ -48,7 +49,7 @@ import { Input } from "@/components/ui/input";
 
 type ColServicio = "servicio" | "estado" | "costo" | "creado";
 type ColHistorial = "servicio" | "estado" | "costo" | "fecha";
-type ColEquipo = "equipo" | "acciones";
+type ColEquipo = "equipo" | "estado" | "acciones";
 
 const COLUMNAS_SERVICIO: ColumnaLista<ColServicio>[] = [
   { id: "servicio", etiqueta: "Servicio", ancho: "40%" },
@@ -65,7 +66,8 @@ const COLUMNAS_HISTORIAL: ColumnaLista<ColHistorial>[] = [
 ];
 
 const COLUMNAS_EQUIPO: ColumnaLista<ColEquipo>[] = [
-  { id: "equipo", etiqueta: "Equipo", ancho: "78%" },
+  { id: "equipo", etiqueta: "Equipo", ancho: "52%" },
+  { id: "estado", etiqueta: "Estado", ancho: "26%" },
   { id: "acciones", etiqueta: "Acciones", ancho: "22%", ordenable: false },
 ];
 
@@ -322,6 +324,7 @@ export function EquiposCliente() {
   const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState("");
   const [altaAbierta, setAltaAbierta] = useState(false);
+  const [filtroEstado, setFiltroEstado] = useState("todas");
   const orden = useOrden<ColEquipo>("equipo", "asc");
 
   const recargar = useCallback(async () => {
@@ -337,17 +340,27 @@ export function EquiposCliente() {
     void recargar().finally(() => setCargando(false));
   }, [recargar]);
 
+  const opcionesEstado = useMemo(
+    () => opcionesConPresentes(items.map((eq) => eq.estado), filtroEstado, tituloEstado),
+    [items, filtroEstado],
+  );
+
   const visibles = useMemo(
     () =>
       ordenarPor(
-        items.filter((eq) => coincideBusqueda(busqueda, eq.nombre)),
+        items.filter(
+          (eq) =>
+            (filtroEstado === "todas" || eq.estado === filtroEstado) &&
+            coincideBusqueda(busqueda, eq.nombre, eq.estado, tituloEstado(eq.estado)),
+        ),
         orden,
         {
           equipo: (eq) => eq.nombre,
+          estado: (eq) => eq.estado,
           acciones: () => null,
         },
       ),
-    [items, busqueda, orden],
+    [items, busqueda, filtroEstado, orden],
   );
 
   const acciones = useMemo(
@@ -364,7 +377,7 @@ export function EquiposCliente() {
     <>
       <VistaLista
         titulo="Equipos"
-        descripcion="Equipos de cómputo registrados en tu perfil."
+        descripcion="Equipos de cómputo de tu perfil. Solo los activos se pueden vincular a una solicitud."
         acciones={acciones}
       >
         <BarraLista
@@ -372,7 +385,15 @@ export function EquiposCliente() {
           onBusqueda={setBusqueda}
           placeholder="Buscar equipo"
           onActualizar={recargar}
-        />
+        >
+          <FiltroLista
+            id="filtro-estado-equipos"
+            etiqueta="Estado"
+            valor={filtroEstado}
+            opciones={opcionesEstado}
+            onCambio={setFiltroEstado}
+          />
+        </BarraLista>
         {error ? <AvisoLista tono="error">{error}</AvisoLista> : null}
         <ListaScroll>
           {cargando ? (
@@ -393,22 +414,29 @@ export function EquiposCliente() {
                     <CeldaPrincipal titulo={eq.nombre} />
                   </td>
                   <td>
-                    <BotonTexto
-                      peligro
-                      onClick={() => {
-                        void (async () => {
-                          if (!window.confirm(`¿Quitar el equipo «${eq.nombre}»?`)) return;
-                          try {
-                            await borrarEquipo(eq.id);
-                            await recargar();
-                          } catch (causa) {
-                            setError(causa instanceof Error ? causa.message : "No se pudo borrar");
-                          }
-                        })();
-                      }}
-                    >
-                      Quitar
-                    </BotonTexto>
+                    <Pastilla tono={tonoEstadoEquipo(eq.estado)}>{tituloEstado(eq.estado)}</Pastilla>
+                  </td>
+                  <td>
+                    {eq.estado === "activo" ? (
+                      <BotonTexto
+                        peligro
+                        onClick={() => {
+                          void (async () => {
+                            if (!window.confirm(`¿Dar de baja el equipo «${eq.nombre}»? Quedará inactivo.`)) return;
+                            try {
+                              await borrarEquipo(eq.id);
+                              await recargar();
+                            } catch (causa) {
+                              setError(causa instanceof Error ? causa.message : "No se pudo dar de baja");
+                            }
+                          })();
+                        }}
+                      >
+                        Dar de baja
+                      </BotonTexto>
+                    ) : eq.estado === "en_mantenimiento" ? (
+                      <span className="ayuda">En una solicitud abierta</span>
+                    ) : null}
                   </td>
                 </FilaLista>
               ))}

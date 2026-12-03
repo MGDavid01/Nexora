@@ -42,6 +42,7 @@ from app.schemas.flujo import (
     TecnicoIn,
 )
 from app.services.avisos_negocio import avisar_cancelar
+from app.services.equipos import liberar_de_solicitud
 from app.services.reclamaciones import lado_del_reclamante
 from app.services.ingresos import aplicar_cierre
 from app.services.perfiles import es_lado_administrativo, es_proveedor, exigir_cliente, puede_mover_servicio
@@ -236,6 +237,7 @@ async def registrar_informe(
     session.add(informe)
     servicio.estado = EstadoServicio.cerrado
     solicitud.estado = EstadoSolicitud.cerrada
+    await liberar_de_solicitud(session, solicitud.id)
     await _cerrar_calificaciones(session, servicio)
     cotizacion = await session.get(Cotizacion, servicio.cotizacion_id)
     if cotizacion is not None:
@@ -299,6 +301,7 @@ async def cancelar_servicio(session: AsyncSession, usuario: Usuario, servicio_id
         if cotizacion.solicitud_id == solicitud.id and cotizacion.estado == EstadoCotizacion.enviada:
             cotizacion.estado = EstadoCotizacion.descartada
     await avisar_cancelar(session, solicitud, actor=usuario, perfil_proveedor_id=servicio.perfil_proveedor_id)
+    await liberar_de_solicitud(session, solicitud.id)
     await session.flush()
     return _servicio_out(servicio)
 

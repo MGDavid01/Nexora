@@ -619,6 +619,13 @@ export type UbicacionSolicitud = Ubicacion & {
   longitud?: number | string | null;
 };
 
+export type EquipoComputo = {
+  id: string;
+  perfil_cliente_id: string;
+  nombre: string;
+  estado: "activo" | "en_mantenimiento" | "inactivo" | string;
+};
+
 export type Solicitud = {
   id: string;
   titulo: string;
@@ -629,6 +636,7 @@ export type Solicitud = {
   datos_cerrados: boolean;
   creado_en: string | null;
   ubicacion: UbicacionSolicitud;
+  equipos?: EquipoComputo[];
   /** En mercado / por-cotizar: `aceptada` falta cotizar; `cotizada` espera al cliente. */
   participacion_estado?: string | null;
   aceptada_en?: string | null;
@@ -641,6 +649,7 @@ export type SolicitudCrearIn = {
   categoria?: string;
   categoria_id?: string;
   dirigida_a_perfil_proveedor_id?: string | null;
+  equipo_ids?: string[];
   ubicacion: Ubicacion;
 };
 
@@ -918,14 +927,9 @@ export function bajaUsuarioEmpresa(usuarioId: string, tecnicoReemplazoId?: strin
   });
 }
 
-export type EquipoComputo = {
-  id: string;
-  perfil_cliente_id: string;
-  nombre: string;
-};
-
-export function listarEquipos() {
-  return api<EquipoComputo[]>("/api/v1/equipos");
+export function listarEquipos(opciones?: { soloActivos?: boolean }) {
+  const q = opciones?.soloActivos ? "?solo_activos=true" : "";
+  return api<EquipoComputo[]>(`/api/v1/equipos${q}`);
 }
 
 export function altaEquipo(nombre: string) {

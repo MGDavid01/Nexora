@@ -41,6 +41,7 @@ from app.schemas.usuarios import (
     UsuarioDetalleOut,
     UsuarioListaOut,
 )
+from app.services.equipos import liberar_de_solicitud
 from app.services.marcas import aplicar_marca, marcas_del_usuario, perfil_ligado
 
 INFORME_BAJA_PERFIL = (
@@ -208,6 +209,13 @@ async def _aplicar_efectos_al_procesar_baja(session: AsyncSession, usuario: Usua
         if reclamacion.estado != EstadoReclamacion.abierta:
             continue
         await cerrar_reclamacion(session, reclamacion, desenlace="sin_marca")
+
+    if usuario.tipo_cuenta == TipoCuenta.cliente and usuario.perfil_cliente_id is not None:
+        for solicitud in solicitudes:
+            if solicitud.perfil_cliente_id != usuario.perfil_cliente_id:
+                continue
+            if solicitud.estado in {EstadoSolicitud.cancelada, EstadoSolicitud.cerrada}:
+                await liberar_de_solicitud(session, solicitud.id)
 
 
 def _servicios_del_perfil(

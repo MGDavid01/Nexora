@@ -17,6 +17,8 @@ from app.models.entities import (
     Cotizacion,
     DispositivoEsp32,
     EquipoComputo,
+    Solicitud,
+    SolicitudEquipo,
     TarifaAlquiler,
     Servicio,
     TarifaTramo,
@@ -25,6 +27,7 @@ from app.models.entities import (
 )
 from app.models.categorias import CATEGORIAS_SERVICIO
 from app.models.enums import (
+    EstadoEquipoComputo,
     EstadoServicio,
     EstadoSolicitud,
     FuncionProveedor,
@@ -334,10 +337,85 @@ async def _asegurar_equipos(session: AsyncSession, cliente: Usuario, nombres: li
     for nombre in nombres:
         if nombre in existentes:
             continue
-        session.add(EquipoComputo(perfil_cliente_id=cliente.perfil_cliente_id, nombre=nombre))
+        session.add(
+            EquipoComputo(
+                perfil_cliente_id=cliente.perfil_cliente_id,
+                nombre=nombre,
+                estado=EstadoEquipoComputo.activo,
+            )
+        )
         nuevos += 1
     if nuevos:
         print(f"  · {nuevos} equipo(s) de {cliente.nombre}")
+
+
+async def _equipo_por_nombre(
+    session: AsyncSession, perfil_cliente_id, nombre: str
+) -> EquipoComputo | None:
+    return next(
+        (
+            fila
+            for fila in (await session.exec(select(EquipoComputo))).all()
+            if fila.perfil_cliente_id == perfil_cliente_id and fila.nombre == nombre
+        ),
+        None,
+    )
+
+
+async def _solicitud_por_titulo(session: AsyncSession, titulo: str) -> Solicitud | None:
+    return next(
+        (fila for fila in (await session.exec(select(Solicitud))).all() if fila.titulo == titulo),
+        None,
+    )
+
+
+async def _vincular_si_falta(session: AsyncSession, equipo: EquipoComputo, solicitud: Solicitud) -> None:
+    existente = next(
+        (
+            fila
+            for fila in (await session.exec(select(SolicitudEquipo))).all()
+            if fila.solicitud_id == solicitud.id and fila.equipo_id == equipo.id
+        ),
+        None,
+    )
+    if existente is None:
+        session.add(SolicitudEquipo(solicitud_id=solicitud.id, equipo_id=equipo.id))
+    if solicitud.estado in {EstadoSolicitud.abierta, EstadoSolicitud.asignada}:
+        equipo.estado = EstadoEquipoComputo.en_mantenimiento
+
+
+async def _asegurar_estados_y_vinculos_equipos(
+    session: AsyncSession,
+    *,
+    daniela: Usuario,
+    rodrigo: Usuario,
+    pacifico: Usuario,
+) -> None:
+    if daniela.perfil_cliente_id is None or rodrigo.perfil_cliente_id is None or pacifico.perfil_cliente_id is None:
+        return
+    red = await _solicitud_por_titulo(session, "La red de recepción se cae cada tarde")
+    laptop_almacen = await _solicitud_por_titulo(session, "Laptop del almacén no enciende")
+    think_pad = await _solicitud_por_titulo(session, "Cambio de disco en la ThinkPad de Ensenada")
+    windows = await _solicitud_por_titulo(session, "Instalar Windows y el sistema de almacén en Mexicali")
+    mac = await _equipo_por_nombre(session, daniela.perfil_cliente_id, 'MacBook Air 13" M2')
+    ipad = await _equipo_por_nombre(session, daniela.perfil_cliente_id, "iPad de mostrador (9ª gen)")
+    think = await _equipo_por_nombre(session, rodrigo.perfil_cliente_id, "Lenovo ThinkPad E14 Gen 5")
+    nas = await _equipo_por_nombre(session, rodrigo.perfil_cliente_id, "NAS Synology DS223")
+    caja1 = await _equipo_por_nombre(session, pacifico.perfil_cliente_id, "HP ProDesk 400 G9 (caja 1)")
+    caja2 = await _equipo_por_nombre(session, pacifico.perfil_cliente_id, "HP ProDesk 400 G9 (caja 2)")
+    if red is not None and mac is not None:
+        await _vincular_si_falta(session, mac, red)
+    if laptop_almacen is not None and ipad is not None:
+        await _vincular_si_falta(session, ipad, laptop_almacen)
+    if think_pad is not None and think is not None:
+        await _vincular_si_falta(session, think, think_pad)
+    if windows is not None and caja1 is not None:
+        await _vincular_si_falta(session, caja1, windows)
+    if windows is not None and caja2 is not None:
+        await _vincular_si_falta(session, caja2, windows)
+    if nas is not None and nas.estado != EstadoEquipoComputo.en_mantenimiento:
+        nas.estado = EstadoEquipoComputo.inactivo
+    print("  · estados de equipos (activo / en mantenimiento / inactivo)")
 
 
 async def _asegurar_tarifas(session: AsyncSession) -> Decimal:
@@ -852,6 +930,9 @@ async def sembrar() -> None:
             gerardo=gerardo,
             diana=diana,
             categorias=categorias,
+        )
+        await _asegurar_estados_y_vinculos_equipos(
+            session, daniela=daniela, rodrigo=rodrigo, pacifico=pacifico
         )
         await _asegurar_cierres(session)
         await session.commit()

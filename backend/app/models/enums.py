@@ -25,6 +25,12 @@ class TipoPerfilProveedor(str, Enum):
     empresa = "empresa"
 
 
+class EstadoEquipoComputo(str, Enum):
+    activo = "activo"
+    en_mantenimiento = "en_mantenimiento"
+    inactivo = "inactivo"
+
+
 class EstadoSolicitud(str, Enum):
     abierta = "abierta"
     asignada = "asignada"

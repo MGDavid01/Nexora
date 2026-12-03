@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.enums import EstadoParticipacion, EstadoSolicitud
 from app.schemas.auth import UbicacionIn
+from app.schemas.equipos import EquipoOut
 
 
 class SolicitudCrearIn(BaseModel):
@@ -16,6 +17,7 @@ class SolicitudCrearIn(BaseModel):
     categoria_id: UUID | None = None
     categoria: str | None = None
     dirigida_a_perfil_proveedor_id: UUID | None = None
+    equipo_ids: list[UUID] = Field(default_factory=list)
     ubicacion: UbicacionIn
 
     @model_validator(mode="after")
@@ -59,6 +61,7 @@ class SolicitudOut(BaseModel):
     datos_cerrados: bool
     creado_en: datetime | None
     ubicacion: UbicacionSolicitudOut
+    equipos: list[EquipoOut] = Field(default_factory=list)
 
 
 class ParticipacionOut(BaseModel):

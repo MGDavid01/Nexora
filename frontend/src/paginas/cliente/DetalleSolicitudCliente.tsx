@@ -161,6 +161,14 @@ export function DetalleSolicitudCliente() {
                   <dt>Categoría</dt>
                   <dd>{solicitud.categoria || "—"}</dd>
                 </div>
+                <div className="detalle-datos-ancho">
+                  <dt>Equipos</dt>
+                  <dd>
+                    {solicitud.equipos && solicitud.equipos.length > 0
+                      ? solicitud.equipos.map((eq) => eq.nombre).join(", ")
+                      : "Ninguno vinculado"}
+                  </dd>
+                </div>
                 <div>
                   <dt>Creada</dt>
                   <dd>{fechaCorta(solicitud.creado_en)}</dd>

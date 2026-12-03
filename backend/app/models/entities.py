@@ -9,6 +9,7 @@ from app.models.enums import (
     CategoriaReclamacion,
     CodigoMarca,
     EstadoCotizacion,
+    EstadoEquipoComputo,
     EstadoParticipacion,
     EstadoReclamacion,
     EstadoServicio,
@@ -169,6 +170,14 @@ class EquipoComputo(SQLModel, table=True):
     id: uuid.UUID = Field(default_factory=_uuid, primary_key=True)
     perfil_cliente_id: uuid.UUID = Field(foreign_key="perfil_cliente.id", index=True)
     nombre: str
+    estado: EstadoEquipoComputo = EstadoEquipoComputo.activo
+
+
+class SolicitudEquipo(SQLModel, table=True):
+    __tablename__ = "solicitud_equipo"
+
+    solicitud_id: uuid.UUID = Field(foreign_key="solicitud.id", primary_key=True)
+    equipo_id: uuid.UUID = Field(foreign_key="equipo_computo.id", primary_key=True, index=True)
 
 
 class Solicitud(SQLModel, table=True):

@@ -2,6 +2,8 @@ from uuid import UUID
 
 from pydantic import BaseModel, Field, field_validator
 
+from app.models.enums import EstadoEquipoComputo
+
 
 class EquipoIn(BaseModel):
     nombre: str = Field(min_length=1, max_length=120)
@@ -19,3 +21,4 @@ class EquipoOut(BaseModel):
     id: UUID
     perfil_cliente_id: UUID
     nombre: str
+    estado: EstadoEquipoComputo
