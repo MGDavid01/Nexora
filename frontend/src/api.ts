@@ -23,15 +23,37 @@ export type Ubicacion = {
 const TOKEN_KEY = "nexora_token";
 
 export function leerToken(): string | null {
-  return localStorage.getItem(TOKEN_KEY);
+  try {
+    const deSesion = sessionStorage.getItem(TOKEN_KEY);
+    if (deSesion) return deSesion;
+    const persistido = localStorage.getItem(TOKEN_KEY);
+    if (persistido) {
+      sessionStorage.setItem(TOKEN_KEY, persistido);
+      localStorage.removeItem(TOKEN_KEY);
+      return persistido;
+    }
+  } catch {
+    /* storage no disponible */
+  }
+  return null;
 }
 
 export function guardarToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token);
+  try {
+    sessionStorage.setItem(TOKEN_KEY, token);
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* storage no disponible */
+  }
 }
 
 export function borrarToken(): void {
-  localStorage.removeItem(TOKEN_KEY);
+  try {
+    sessionStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* storage no disponible */
+  }
 }
 
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
@@ -1129,6 +1151,35 @@ export function consultarMapaAdmin(ubicacion: Ubicacion) {
     codigo_postal: ubicacion.codigo_postal,
   });
   return api<MapaVista>(`/api/v1/admin/mapa?${params}`);
+}
+
+export type PuntoGeocodificado = {
+  latitud: number | null;
+  longitud: number | null;
+  etiqueta: string;
+  estado: string;
+  detalle: string;
+};
+
+export type DireccionReversa = {
+  calle: string;
+  colonia: string;
+  ciudad: string;
+  estado: string;
+  codigo_postal: string;
+  etiqueta: string;
+  geocodificacion: string;
+  detalle: string;
+};
+
+export function geocodificarDireccion(q: string, options: RequestInit = {}) {
+  const params = new URLSearchParams({ q });
+  return api<PuntoGeocodificado>(`/api/v1/mapa/buscar?${params}`, options);
+}
+
+export function geocodificarReversa(lat: number, lng: number, options: RequestInit = {}) {
+  const params = new URLSearchParams({ lat: String(lat), lon: String(lng) });
+  return api<DireccionReversa>(`/api/v1/mapa/reversa?${params}`, options);
 }
 
 export function desbloquearUsuarioAdmin(id: string) {

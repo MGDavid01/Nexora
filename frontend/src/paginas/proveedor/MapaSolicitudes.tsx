@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { contenidoTexto } from "../../utilidades/leafletTexto";
 
 export type PinSolicitud = {
   id: string;
@@ -69,7 +70,7 @@ export function MapaSolicitudes({
         zIndexOffset: activa ? 800 : pin.numero,
         title: pin.titulo,
       });
-      marcador.bindTooltip(pin.titulo, { direction: "top", offset: [0, -36] });
+      marcador.bindTooltip(contenidoTexto(pin.titulo), { direction: "top", offset: [0, -36] });
       marcador.on("click", () => onSeleccionarRef.current(pin.id));
       marcador.addTo(grupo);
     }

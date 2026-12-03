@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { geocodificarReversa } from "../../api";
 
 export type PuntoMapa = { lat: number; lng: number };
 
@@ -33,22 +34,16 @@ export function MapaUbicacion({
 
   async function geocodificar(p: PuntoMapa): Promise<DireccionMapa | null> {
     try {
-      const url = new URL("https://nominatim.openstreetmap.org/reverse");
-      url.searchParams.set("format", "jsonv2");
-      url.searchParams.set("lat", String(p.lat));
-      url.searchParams.set("lon", String(p.lng));
-      url.searchParams.set("addressdetails", "1");
-      url.searchParams.set("accept-language", "es");
-      const respuesta = await fetch(url.toString(), { headers: { Accept: "application/json" } });
-      if (!respuesta.ok) return null;
-      const datos = (await respuesta.json()) as { address?: Record<string, string> };
-      const a = datos.address ?? {};
+      const datos = await geocodificarReversa(p.lat, p.lng);
+      if (!datos.calle && !datos.colonia && !datos.ciudad && !datos.codigo_postal && !datos.estado) {
+        return null;
+      }
       return {
-        calle: [a.road, a.house_number].filter(Boolean).join(" "),
-        colonia: a.suburb || a.neighbourhood || a.city_district || "",
-        ciudad: a.city || a.town || a.village || a.municipality || "",
-        estado: a.state || "",
-        cp: a.postcode || "",
+        calle: datos.calle,
+        colonia: datos.colonia,
+        ciudad: datos.ciudad,
+        estado: datos.estado,
+        cp: datos.codigo_postal,
       };
     } catch {
       return null;

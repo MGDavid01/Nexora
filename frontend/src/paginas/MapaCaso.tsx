@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
+import { geocodificarDireccion } from "../api";
+import { contenidoTexto } from "../utilidades/leafletTexto";
 
 const TIJUANA: L.LatLngExpression = [32.5149, -117.0382];
 const TESELA = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
@@ -75,19 +77,10 @@ export function MapaCaso({
     const timeout = window.setTimeout(() => control.abort(), 6000);
     async function buscar() {
       try {
-        const url = new URL("https://nominatim.openstreetmap.org/search");
-        url.searchParams.set("format", "jsonv2");
-        url.searchParams.set("limit", "1");
-        url.searchParams.set("q", direccion);
-        const respuesta = await fetch(url.toString(), {
-          headers: { Accept: "application/json" },
-          signal: control.signal,
-        });
-        if (!respuesta.ok) throw new Error();
-        const datos = (await respuesta.json()) as Array<{ lat: string; lon: string }>;
+        const datos = await geocodificarDireccion(direccion, { signal: control.signal });
         if (!activo) return;
-        if (datos[0]) {
-          setPunto({ lat: Number(datos[0].lat), lng: Number(datos[0].lon) });
+        if (datos.latitud != null && datos.longitud != null) {
+          setPunto({ lat: datos.latitud, lng: datos.longitud });
           setNota("Ubicación aproximada según la dirección.");
         } else {
           setPunto({ lat: 32.5149, lng: -117.0382 });
@@ -139,7 +132,7 @@ export function MapaCaso({
     if (!instancia || !punto) return;
     if (marcador.current) marcador.current.remove();
     const m = L.marker([punto.lat, punto.lng], { icon: pinIcon() }).addTo(instancia);
-    m.bindPopup(direccion || "Ubicación del servicio").openPopup();
+    m.bindPopup(contenidoTexto(direccion || "Ubicación del servicio")).openPopup();
     marcador.current = m;
     instancia.flyTo([punto.lat, punto.lng], 15, { duration: 0.45 });
   }, [punto, direccion]);
