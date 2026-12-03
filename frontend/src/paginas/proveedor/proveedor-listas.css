@@ -99,7 +99,6 @@
 .sol-mapa-card-activa {
   border-color: var(--vl-accent, var(--cerulean));
   background: var(--vl-accent-soft, color-mix(in srgb, var(--cerulean) 12%, var(--superficie)));
-  box-shadow: inset 3px 0 0 var(--vl-accent, var(--cerulean));
 }
 
 .sol-mapa-card-cuerpo {
@@ -139,8 +138,8 @@
 }
 
 .sol-mapa-card-activa .sol-mapa-num {
-  background: var(--pollen, #ffd43b);
-  color: #1f2937;
+  background: var(--nx-accent);
+  color: var(--nx-accent-ink);
 }
 
 .sol-mapa-card-textos {
@@ -192,8 +191,8 @@
 .sol-pin svg {
   width: 30px;
   height: 42px;
-  fill: var(--cerulean, #306998);
-  stroke: #fff;
+  fill: var(--nx-accent);
+  stroke: var(--nx-raised);
   stroke-width: 1.4;
 }
 
@@ -211,12 +210,12 @@
 }
 
 .sol-pin-activa svg {
-  fill: var(--pollen, #ffd43b);
-  stroke: #1f2937;
+  fill: var(--nx-ink);
+  stroke: var(--nx-raised);
 }
 
 .sol-pin-activa span {
-  color: #1f2937;
+  color: var(--nx-raised);
 }
 
 @media (max-width: 960px) {

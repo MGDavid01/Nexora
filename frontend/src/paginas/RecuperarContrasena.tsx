@@ -83,7 +83,6 @@ export function RecuperarContrasena() {
           <span className="login-marca-nombre">NEXORA</span>
         </div>
         <div className="login-marca-cuerpo">
-          <p className="login-kicker">Recuperar acceso</p>
           <h1 className="login-titulo">
             {token ? (
               <>
@@ -110,7 +109,6 @@ export function RecuperarContrasena() {
         </div>
         <section className="login-tarjeta">
           <div>
-            <p className="login-kicker">{token ? "Nueva contraseña" : "Recuperación"}</p>
             <h2 className="login-titulo-acceso">
               {token ? "Restablece tu contraseña" : "¿Olvidaste tu contraseña?"}
             </h2>

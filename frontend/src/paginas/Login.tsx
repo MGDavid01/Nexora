@@ -52,7 +52,6 @@ export function Login() {
         </div>
 
         <div className="login-marca-cuerpo">
-          <p className="login-kicker">Soporte técnico</p>
           <h1 className="login-titulo">
             El soporte técnico que necesitas, <span className="login-resaltado">en un solo lugar</span>.
           </h1>
@@ -85,7 +84,6 @@ export function Login() {
 
         <section className="login-tarjeta">
           <div>
-            <p className="login-kicker">Acceso</p>
             <h2 className="login-titulo-acceso">Inicia sesión</h2>
             <p className="login-subtitulo">Usa la cuenta que te dio de alta el administrador.</p>
           </div>

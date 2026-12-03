@@ -1,7 +1,7 @@
 /* ═══════════════════════════════════════════════════════════════
    Panel de control del administrador — sistema de diseño propio
    Tokens semánticos (fondo / card / borde / acento / tonos).
-   Tipografía operativa: solo Manrope (--fuente-cuerpo).
+   Tipografía operativa: Source Sans 3 (--fuente-cuerpo).
    ═══════════════════════════════════════════════════════════════ */
 
 .marco-sesion main:has(.vista-inicio) {
@@ -9,11 +9,11 @@
   min-height: 0;
   overflow: hidden;
   padding: 1.1rem 1.5rem 1rem 5.9rem;
-  background: #f4f4f5;
+  background: var(--nx-paper);
 }
 
 [data-tema="oscuro"] .marco-sesion main:has(.vista-inicio) {
-  background: #09090b;
+  background: var(--nx-paper);
 }
 
 /* ── Tokens ───────────────────────────────────────────────
@@ -21,34 +21,34 @@
    El color solo entra en acento de marca y estados (ok / alerta). */
 
 .vista-inicio {
-  --dash-fondo: #f4f4f5;
-  --dash-card: #ffffff;
-  --dash-banda: #fafafa;
-  --dash-banda-alt: #f4f4f5;
-  --dash-inset: #f4f4f5;
-  --dash-borde: #e4e4e7;
-  --dash-borde-fuerte: #d4d4d8;
-  --dash-texto: #18181b;
-  --dash-suave: #52525b;
-  --dash-tenue: #71717a;
+  --dash-fondo: var(--nx-paper);
+  --dash-card: var(--nx-raised);
+  --dash-banda: var(--nx-surface);
+  --dash-banda-alt: var(--nx-paper);
+  --dash-inset: var(--nx-surface);
+  --dash-borde: var(--nx-line);
+  --dash-borde-fuerte: color-mix(in srgb, var(--nx-line) 70%, var(--nx-muted));
+  --dash-texto: var(--nx-ink);
+  --dash-suave: var(--nx-muted);
+  --dash-tenue: var(--nx-faint);
 
-  --dash-acento: #306998;
-  --dash-acento-suave: rgb(48 105 152 / 10%);
-  --dash-info: #306998;
-  --dash-info-suave: rgb(48 105 152 / 10%);
-  --dash-ok: #047857;
-  --dash-ok-suave: rgb(4 120 87 / 10%);
-  --dash-medio: #b45309;
-  --dash-medio-suave: rgb(180 83 9 / 10%);
-  --dash-alto: #c2410c;
-  --dash-alto-suave: rgb(194 65 12 / 10%);
-  --dash-critico: #b42318;
-  --dash-critico-suave: rgb(180 35 24 / 10%);
-  --dash-neutro: #71717a;
-  --dash-neutro-suave: rgb(113 113 122 / 10%);
+  --dash-acento: var(--nx-accent);
+  --dash-acento-suave: var(--nx-accent-soft);
+  --dash-info: var(--nx-accent);
+  --dash-info-suave: var(--nx-accent-soft);
+  --dash-ok: var(--nx-ok);
+  --dash-ok-suave: var(--nx-ok-bg);
+  --dash-medio: var(--nx-warn);
+  --dash-medio-suave: var(--nx-warn-bg);
+  --dash-alto: var(--nx-warn);
+  --dash-alto-suave: var(--nx-warn-bg);
+  --dash-critico: var(--nx-crit);
+  --dash-critico-suave: var(--nx-crit-bg);
+  --dash-neutro: var(--nx-faint);
+  --dash-neutro-suave: var(--nx-surface);
 
-  --dash-sombra: 0 1px 2px rgb(24 24 27 / 4%);
-  --dash-radio: 8px;
+  --dash-sombra: var(--nx-shadow);
+  --dash-radio: var(--nx-radius);
 
   flex: 1;
   display: flex;
@@ -61,33 +61,33 @@
 }
 
 [data-tema="oscuro"] .vista-inicio {
-  --dash-fondo: #09090b;
-  --dash-card: #18181b;
-  --dash-banda: #111113;
-  --dash-banda-alt: #0f0f10;
-  --dash-inset: #27272a;
-  --dash-borde: #27272a;
-  --dash-borde-fuerte: #3f3f46;
-  --dash-texto: #fafafa;
-  --dash-suave: #a1a1aa;
-  --dash-tenue: #71717a;
+  --dash-fondo: var(--nx-paper);
+  --dash-card: var(--nx-raised);
+  --dash-banda: var(--nx-surface);
+  --dash-banda-alt: var(--nx-paper);
+  --dash-inset: var(--nx-surface);
+  --dash-borde: var(--nx-line);
+  --dash-borde-fuerte: color-mix(in srgb, var(--nx-line) 70%, var(--nx-muted));
+  --dash-texto: var(--nx-ink);
+  --dash-suave: var(--nx-muted);
+  --dash-tenue: var(--nx-faint);
 
-  --dash-acento: #4b8bbe;
-  --dash-acento-suave: rgb(75 139 190 / 12%);
-  --dash-info: #4b8bbe;
-  --dash-info-suave: rgb(75 139 190 / 12%);
-  --dash-ok: #34d399;
-  --dash-ok-suave: rgb(52 211 153 / 12%);
-  --dash-medio: #fbbf24;
-  --dash-medio-suave: rgb(251 191 36 / 12%);
-  --dash-alto: #fb923c;
-  --dash-alto-suave: rgb(251 146 60 / 12%);
-  --dash-critico: #fb7185;
-  --dash-critico-suave: rgb(251 113 133 / 12%);
-  --dash-neutro: #a1a1aa;
-  --dash-neutro-suave: rgb(161 161 170 / 12%);
+  --dash-acento: var(--nx-accent);
+  --dash-acento-suave: var(--nx-accent-soft);
+  --dash-info: var(--nx-accent);
+  --dash-info-suave: var(--nx-accent-soft);
+  --dash-ok: var(--nx-ok);
+  --dash-ok-suave: var(--nx-ok-bg);
+  --dash-medio: var(--nx-warn);
+  --dash-medio-suave: var(--nx-warn-bg);
+  --dash-alto: var(--nx-warn);
+  --dash-alto-suave: var(--nx-warn-bg);
+  --dash-critico: var(--nx-crit);
+  --dash-critico-suave: var(--nx-crit-bg);
+  --dash-neutro: var(--nx-faint);
+  --dash-neutro-suave: var(--nx-surface);
 
-  --dash-sombra: 0 1px 2px rgb(0 0 0 / 35%);
+  --dash-sombra: var(--nx-shadow);
 }
 
 .vista-inicio .error {

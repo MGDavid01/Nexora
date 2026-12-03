@@ -127,9 +127,9 @@
 }
 
 .admin-topbar .dsc-pasos [aria-current="step"] .dsc-paso-nom {
-  color: var(--onyx);
-  background: var(--pollen);
-  border-radius: 999px;
+  color: var(--nx-accent-ink);
+  background: var(--nx-accent);
+  border-radius: 3px;
   padding: 0.1rem 0.45rem;
 }
 

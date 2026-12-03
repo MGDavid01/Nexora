@@ -157,9 +157,9 @@ export function MapaUbicacion({
 
 function pinIcon(): L.DivIcon {
   return L.divIcon({
-    className: "",
+    className: "nx-pin-wrap",
     iconSize: [26, 26],
     iconAnchor: [13, 26],
-    html: `<span style="display:block;width:26px;height:26px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#306998;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.45);"></span>`,
+    html: `<span class="nx-pin"></span>`,
   });
 }

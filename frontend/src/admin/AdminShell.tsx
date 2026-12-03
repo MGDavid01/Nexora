@@ -53,6 +53,22 @@ type ItemNav = {
   end?: boolean;
 };
 
+const RUTAS_OPERACION = new Set([
+  "/inicio",
+  "/cliente/solicitudes",
+  "/cliente/servicios",
+  "/proveedor/solicitudes",
+  "/proveedor/servicios",
+]);
+const RUTAS_REGISTRO = new Set([
+  "/cliente/historial",
+  "/cliente/equipos",
+  "/proveedor/historial",
+  "/proveedor/equipo",
+]);
+const RUTAS_ANALISIS = new Set(["/cliente/reportes"]);
+const RUTAS_CAMPO = new Set(["/proveedor/captura"]);
+
 const OPERACION: ItemNav[] = [
   { to: "/inicio", etiqueta: "Inicio", icono: HouseIcon, end: true },
   { to: "/admin/trabajos", etiqueta: "Trabajos", icono: ClipboardListIcon },
@@ -148,6 +164,19 @@ function tituloBarra(pathname: string): string {
   if (pathname.startsWith("/admin/dispositivos")) return "Dispositivos";
   if (pathname.startsWith("/admin/auditoria")) return "Auditoría";
   return "Inicio";
+}
+
+function gruposRol(items: ItemNav[]): { titulo: string; items: ItemNav[] }[] {
+  const grupos = [
+    { titulo: "Operación", items: items.filter((item) => RUTAS_OPERACION.has(item.to)) },
+    { titulo: "Registro", items: items.filter((item) => RUTAS_REGISTRO.has(item.to)) },
+    { titulo: "Campo", items: items.filter((item) => RUTAS_CAMPO.has(item.to)) },
+    { titulo: "Análisis", items: items.filter((item) => RUTAS_ANALISIS.has(item.to)) },
+  ];
+  const cubiertos = new Set(grupos.flatMap((g) => g.items.map((i) => i.to)));
+  const resto = items.filter((item) => !cubiertos.has(item.to));
+  if (resto.length > 0) grupos.unshift({ titulo: "Menú", items: resto });
+  return grupos.filter((grupo) => grupo.items.length > 0);
 }
 
 function GrupoNav({ titulo, items, pathname }: { titulo: string; items: ItemNav[]; pathname: string }) {
@@ -261,7 +290,9 @@ export function AdminShell({
                   <GrupoNav titulo="Sistema" items={SISTEMA} pathname={pathname} />
                 </>
               ) : (
-                <GrupoNav titulo="Menú" items={menuRol} pathname={pathname} />
+                gruposRol(menuRol).map((grupo) => (
+                  <GrupoNav key={grupo.titulo} titulo={grupo.titulo} items={grupo.items} pathname={pathname} />
+                ))
               )}
             </SidebarContent>
             <SidebarFooter>

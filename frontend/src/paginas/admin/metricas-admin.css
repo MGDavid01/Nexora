@@ -1,29 +1,29 @@
 .vista-metricas {
-  --dash-card: var(--vl-surface, #fff);
-  --dash-borde: var(--vl-line, #e4e4e7);
-  --dash-borde-fuerte: color-mix(in srgb, var(--vl-line, #e4e4e7) 70%, #a1a1aa);
-  --dash-acento: #306998;
-  --dash-info: #306998;
-  --dash-ok: #047857;
-  --dash-medio: #b45309;
-  --dash-alto: #c2410c;
-  --dash-critico: #b42318;
-  --dash-inset: color-mix(in srgb, var(--vl-line, #e4e4e7) 45%, transparent);
-  --dash-pozo: color-mix(in srgb, var(--vl-raised, #fafafa) 88%, var(--vl-line, #e4e4e7));
+  --dash-card: var(--vl-surface, var(--nx-raised));
+  --dash-borde: var(--vl-line, var(--nx-line));
+  --dash-borde-fuerte: color-mix(in srgb, var(--vl-line, var(--nx-line)) 70%, var(--nx-muted));
+  --dash-acento: var(--nx-accent);
+  --dash-info: var(--nx-accent);
+  --dash-ok: var(--nx-ok);
+  --dash-medio: var(--nx-warn);
+  --dash-alto: var(--nx-warn);
+  --dash-critico: var(--nx-crit);
+  --dash-inset: color-mix(in srgb, var(--vl-line, var(--nx-line)) 45%, transparent);
+  --dash-pozo: color-mix(in srgb, var(--vl-raised, var(--nx-surface)) 88%, var(--vl-line, var(--nx-line)));
 }
 
 [data-tema="oscuro"] .vista-metricas {
-  --dash-card: #18181b;
-  --dash-borde: #27272a;
-  --dash-borde-fuerte: #3f3f46;
-  --dash-acento: #4b8bbe;
-  --dash-info: #4b8bbe;
-  --dash-ok: #34d399;
-  --dash-medio: #fbbf24;
-  --dash-alto: #fb923c;
-  --dash-critico: #fb7185;
-  --dash-inset: #27272a;
-  --dash-pozo: #111113;
+  --dash-card: var(--nx-raised);
+  --dash-borde: var(--nx-line);
+  --dash-borde-fuerte: color-mix(in srgb, var(--nx-line) 70%, var(--nx-muted));
+  --dash-acento: var(--nx-accent);
+  --dash-info: var(--nx-accent);
+  --dash-ok: var(--nx-ok);
+  --dash-medio: var(--nx-warn);
+  --dash-alto: var(--nx-warn);
+  --dash-critico: var(--nx-crit);
+  --dash-inset: var(--nx-surface);
+  --dash-pozo: var(--nx-paper);
 }
 
 .vista-metricas ::selection {
