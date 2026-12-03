@@ -14,6 +14,8 @@ type AdminTopbarContextValue = {
   setVolver: (node: ReactNode) => void;
   titulo: string | null;
   setTitulo: (titulo: string | null) => void;
+  centro: ReactNode;
+  setCentro: (node: ReactNode) => void;
 };
 
 const AdminTopbarContext = createContext<AdminTopbarContextValue | null>(null);
@@ -29,9 +31,10 @@ export function AdminTopbarProvider({ children }: { children: ReactNode }) {
   const [acciones, setAcciones] = useState<ReactNode>(null);
   const [volver, setVolver] = useState<ReactNode>(null);
   const [titulo, setTitulo] = useState<string | null>(null);
+  const [centro, setCentro] = useState<ReactNode>(null);
   const value = useMemo(
-    () => ({ acciones, setAcciones, volver, setVolver, titulo, setTitulo }),
-    [acciones, volver, titulo],
+    () => ({ acciones, setAcciones, volver, setVolver, titulo, setTitulo, centro, setCentro }),
+    [acciones, volver, titulo, centro],
   );
   return (
     <AdminTopbarSetterContext.Provider value={setAcciones}>
@@ -64,6 +67,12 @@ export function AdminTopbarAcciones() {
   const ctx = useContext(AdminTopbarContext);
   if (!ctx?.acciones) return null;
   return <div className="admin-topbar-der">{ctx.acciones}</div>;
+}
+
+export function AdminTopbarCentro() {
+  const ctx = useContext(AdminTopbarContext);
+  if (!ctx?.centro) return null;
+  return <div className="admin-topbar-centro">{ctx.centro}</div>;
 }
 
 /** Coloca acciones en la topbar del admin hasta salir de la vista. */
@@ -102,17 +111,21 @@ export function useAdminTopbarTitulo(titulo: string) {
 export function useAdminTopbarContexto({
   volver,
   titulo,
+  centro,
 }: {
   volver: ReactNode;
   titulo?: string | null;
+  centro?: ReactNode;
 }) {
-  const { setVolver, setTitulo } = useAdminTopbarCtx();
+  const { setVolver, setTitulo, setCentro } = useAdminTopbarCtx();
   useEffect(() => {
     setVolver(volver);
     setTitulo(titulo ?? null);
+    setCentro(centro ?? null);
     return () => {
       setVolver(null);
       setTitulo(null);
+      setCentro(null);
     };
-  }, [volver, titulo, setVolver, setTitulo]);
+  }, [volver, titulo, centro, setVolver, setTitulo, setCentro]);
 }

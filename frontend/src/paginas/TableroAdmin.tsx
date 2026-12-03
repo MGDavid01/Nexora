@@ -522,7 +522,7 @@ export function TableroAdmin() {
 
 /* ─────────────────────────── Piezas ─────────────────────────── */
 
-function Stat({
+export function Stat({
   icono,
   etiqueta,
   valor,
@@ -548,7 +548,7 @@ function Stat({
   );
 }
 
-function MiniStat({ etiqueta, valor, tono }: { etiqueta: string; valor: number; tono: Tono }) {
+export function MiniStat({ etiqueta, valor, tono }: { etiqueta: string; valor: number; tono: Tono }) {
   return (
     <div className="mini-stat" data-tono={tono}>
       <span>{etiqueta}</span>

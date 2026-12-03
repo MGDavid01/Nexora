@@ -693,6 +693,7 @@ export type Cotizacion = {
   condiciones: string;
   estado: string;
   creado_en: string | null;
+  proveedor?: string;
 };
 
 export type CotizacionCrearIn = {

@@ -40,6 +40,7 @@ class CotizacionOut(BaseModel):
     condiciones: str
     estado: EstadoCotizacion
     creado_en: datetime | None
+    proveedor: str = "Proveedor"
 
 
 class InformeIn(BaseModel):

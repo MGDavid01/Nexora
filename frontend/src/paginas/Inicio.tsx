@@ -1,19 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import {
-  cotizacionesSolicitud,
   historialPropio,
-  listarSolicitudes,
   mercadoProveedor,
   servicioEstaActivo,
-  servicioEstaCerrado,
   type HistorialItem,
   type Solicitud,
 } from "../api";
 import { useAdminTopbarTitulo } from "../admin/AdminTopbar";
-import { lugarDe, type Lugar } from "../herramientas";
+import { lugarDe } from "../herramientas";
 import { useSesion } from "../sesion";
 import { esPendienteInforme } from "../utilidades/formato";
+import { TableroCliente } from "./cliente/TableroCliente";
 import { TableroAdmin } from "./TableroAdmin";
 import { BarrasInicio, DonutInicio, MesesInicio, type DatoDonut } from "./GraficasInicio";
 
@@ -25,50 +23,27 @@ export function Inicio() {
   const lugar = lugarDe(usuario);
   const ahora = new Date();
 
-  if (lugar === "administrador") {
-    return <TableroAdmin />;
-  }
+  if (lugar === "administrador") return <TableroAdmin />;
+  if (lugar === "cliente") return <TableroCliente />;
 
-  return (
-    <TableroRol
-      lugar={lugar}
-      nombre={usuario.nombre}
-      fecha={ahora}
-    />
-  );
+  return <TableroRol lugar={lugar} nombre={usuario.nombre} fecha={ahora} />;
 }
 
-function TableroRol({ lugar, nombre, fecha }: { lugar: Exclude<Lugar, "administrador">; nombre: string; fecha: Date }) {
-  const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
+function TableroRol({ lugar, nombre, fecha }: { lugar: "administrativo" | "tecnico"; nombre: string; fecha: Date }) {
   const [mercado, setMercado] = useState<Solicitud[]>([]);
   const [historial, setHistorial] = useState<HistorialItem[]>([]);
-  const [cotizaciones, setCotizaciones] = useState(0);
 
   useEffect(() => {
     async function cargar() {
-      if (lugar === "cliente") {
-        const sol = await listarSolicitudes();
-        setSolicitudes(sol.filter((s) => s.estado === "abierta"));
-        let total = 0;
-        for (const s of sol.filter((x) => x.estado === "abierta")) {
-          const cots = await cotizacionesSolicitud(s.id);
-          total += cots.filter((c) => c.estado === "enviada").length;
-        }
-        setCotizaciones(total);
-      } else {
-        setMercado(await mercadoProveedor());
-      }
+      setMercado(await mercadoProveedor());
       setHistorial(await historialPropio());
     }
     cargar().catch(() => undefined);
-  }, [lugar]);
+  }, []);
 
   const servicios = historial.filter((h) => servicioEstaActivo(h.estado));
-  const abiertas = solicitudes.length;
   const mercadoCount = mercado.length;
   const activos = servicios.length;
-  const cerrados = historial.filter((h) => servicioEstaCerrado(h.estado)).length;
-
   const porInforme = servicios.filter((s) => esPendienteInforme(s.estado)).length;
 
   const categorias = useMemo(() => {
@@ -139,23 +114,14 @@ function TableroRol({ lugar, nombre, fecha }: { lugar: Exclude<Lugar, "administr
     return meses;
   }, [historial]);
 
-  const metricas: { etiqueta: string; valor: number; tono?: "alerta" }[] =
-    lugar === "cliente"
-      ? [
-          { etiqueta: "Solicitudes abiertas", valor: abiertas },
-          { etiqueta: "Cotizaciones por elegir", valor: cotizaciones, tono: cotizaciones > 0 ? "alerta" : undefined },
-          { etiqueta: "Servicios activos", valor: activos },
-          { etiqueta: "Historial", valor: cerrados },
-        ]
-      : [
-          { etiqueta: "Mercado visible", valor: mercadoCount },
-          { etiqueta: "Servicios activos", valor: activos },
-          { etiqueta: "En curso", valor: servicios.filter((s) => s.estado === "en_curso").length },
-          { etiqueta: "Por informe", valor: porInforme, tono: porInforme > 0 ? "alerta" : undefined },
-        ];
+  const metricas: { etiqueta: string; valor: number; tono?: "alerta" }[] = [
+    { etiqueta: "Mercado visible", valor: mercadoCount },
+    { etiqueta: "Servicios activos", valor: activos },
+    { etiqueta: "En curso", valor: servicios.filter((s) => s.estado === "en_curso").length },
+    { etiqueta: "Por informe", valor: porInforme, tono: porInforme > 0 ? "alerta" : undefined },
+  ];
 
-  const enlaceRapido =
-    lugar === "cliente" ? "/cliente/solicitudes" : lugar === "tecnico" ? "/proveedor/servicios" : "/proveedor/solicitudes";
+  const enlaceRapido = lugar === "tecnico" ? "/proveedor/servicios" : "/proveedor/solicitudes";
 
   const tituloTopbar = `${saludo(fecha)}, ${nombre}`;
   useAdminTopbarTitulo(tituloTopbar);
@@ -170,34 +136,32 @@ function TableroRol({ lugar, nombre, fecha }: { lugar: Exclude<Lugar, "administr
           </article>
         ))}
       </div>
-      {lugar !== "cliente" ? (
-        <div className="vista-inicio rol-graficas">
-          <BarrasInicio
-            titulo="Demanda del mercado"
-            descripcion="Solicitudes abiertas por categoría"
-            datos={categorias}
-            vacio="No hay solicitudes abiertas en el mercado."
-          />
-          <DonutInicio
-            titulo="Servicios por estado"
-            descripcion="Carga operativa del perfil"
-            datos={porEstado}
-            vacio="Aún no hay servicios registrados."
-          />
-          <BarrasInicio
-            titulo="Carga por técnico"
-            descripcion="Servicios activos asignados"
-            datos={tecnicos}
-            vacio="No hay servicios activos asignados."
-          />
-          <MesesInicio
-            titulo="Ingresos por mes"
-            descripcion="Servicios cerrados de los últimos 6 meses"
-            datos={ingresos}
-            vacio="Sin cierres en los últimos 6 meses."
-          />
-        </div>
-      ) : null}
+      <div className="vista-inicio rol-graficas">
+        <BarrasInicio
+          titulo="Demanda del mercado"
+          descripcion="Solicitudes abiertas por categoría"
+          datos={categorias}
+          vacio="No hay solicitudes abiertas en el mercado."
+        />
+        <DonutInicio
+          titulo="Servicios por estado"
+          descripcion="Carga operativa del perfil"
+          datos={porEstado}
+          vacio="Aún no hay servicios registrados."
+        />
+        <BarrasInicio
+          titulo="Carga por técnico"
+          descripcion="Servicios activos asignados"
+          datos={tecnicos}
+          vacio="No hay servicios activos asignados."
+        />
+        <MesesInicio
+          titulo="Ingresos por mes"
+          descripcion="Servicios cerrados de los últimos 6 meses"
+          datos={ingresos}
+          vacio="Sin cierres en los últimos 6 meses."
+        />
+      </div>
       <p>
         <Link to={enlaceRapido}>Ir al módulo principal →</Link>
       </p>

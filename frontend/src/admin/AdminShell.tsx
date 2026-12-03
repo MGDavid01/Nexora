@@ -43,7 +43,7 @@ import {
   SidebarTrigger,
 } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { AdminTopbarAcciones, AdminTopbarIzq, AdminTopbarProvider } from "./AdminTopbar";
+import { AdminTopbarAcciones, AdminTopbarCentro, AdminTopbarIzq, AdminTopbarProvider } from "./AdminTopbar";
 import "./admin-hub.css";
 
 type ItemNav = {
@@ -323,6 +323,7 @@ export function AdminShell({
                 <SidebarTrigger />
                 <AdminTopbarIzq lugarPorDefecto={tituloBarra(pathname)} />
               </div>
+              <AdminTopbarCentro />
               <AdminTopbarAcciones />
             </header>
             <div className="admin-canvas">{children}</div>

@@ -505,6 +505,92 @@
   flex-shrink: 0;
 }
 
+/* Tres listas de pendientes (panel cliente) */
+.zona-pendientes {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+  gap: 0;
+  min-height: 0;
+  border-bottom: 1px solid var(--dash-borde);
+}
+
+.zona-pendientes > .card {
+  min-height: 0;
+  border-right: 1px solid var(--dash-borde);
+  background: var(--dash-card);
+}
+
+.zona-pendientes > .card:nth-child(2) {
+  background: var(--dash-banda);
+}
+
+.zona-pendientes > .card:last-child {
+  border-right: 0;
+  background: var(--dash-banda-alt);
+}
+
+.lista-pendientes {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.pendiente-fila {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  column-gap: 0.7rem;
+  row-gap: 0.12rem;
+  align-items: center;
+  padding: 0.62rem 0.45rem;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.pendiente-fila:hover {
+  background: var(--dash-inset);
+}
+
+.pendiente-titulo {
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.84rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pendiente-meta {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dash-tenue);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pendiente-dato {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  color: var(--dash-acento);
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
 /* Hero (comisión / crecimiento) */
 .hero-cuerpo {
   flex: 1;
@@ -692,6 +778,7 @@
   color: inherit;
   font-size: 0.76rem;
   text-align: left;
+  text-decoration: none;
   cursor: pointer;
   transition:
     background 0.15s ease,
@@ -1260,6 +1347,22 @@
 
 /* Los botones nativos del tablero pierden contra `button:not([data-slot])` (index.css y admin-hub.css) */
 
+.marco-admin .vista-inicio a.pendiente-fila {
+  padding: 0.62rem 0.45rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-align: left;
+}
+
+.marco-admin .vista-inicio a.pendiente-fila:hover {
+  background: var(--dash-inset);
+}
+
+.marco-admin .vista-inicio a.barra-fila,
 .marco-admin .vista-inicio button.barra-fila {
   padding: 0.34rem 0.45rem;
   border: 1px solid transparent;
@@ -1336,13 +1439,23 @@
     display: none;
   }
 
-  .zona-principal {
+  .zona-principal,
+  .zona-pendientes {
     grid-template-columns: 1fr;
   }
 
   .zona-principal > .card-hero {
     border-right: 0;
     border-bottom: 1px solid var(--dash-borde);
+  }
+
+  .zona-pendientes > .card {
+    border-right: 0;
+    border-bottom: 1px solid var(--dash-borde);
+  }
+
+  .zona-pendientes > .card:last-child {
+    border-bottom: 0;
   }
 
   .card-hero {
