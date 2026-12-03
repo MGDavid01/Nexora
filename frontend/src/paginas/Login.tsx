@@ -16,7 +16,7 @@ import { useSesion } from "../sesion";
 import "../login.css";
 
 const correoInicial = import.meta.env.DEV ? "admin@example.com" : "";
-const contrasenaInicial = import.meta.env.DEV ? "admin123" : "";
+const contrasenaInicial = import.meta.env.DEV ? "demo12345" : "";
 
 export function Login() {
   const { usuario, entrar } = useSesion();

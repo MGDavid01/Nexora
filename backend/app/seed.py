@@ -42,7 +42,6 @@ from app.services.ingresos import aplicar_cierre
 from app.services.registro import registrar_cliente, registrar_proveedor
 
 ADMIN_CORREO = "admin@example.com"
-ADMIN_CONTRASENA = "admin123"
 CLIENTE_CORREO = "cliente@example.com"
 PROVEEDOR_CORREO = "proveedor@example.com"
 PROVEEDOR2_CORREO = "proveedor2@example.com"
@@ -162,7 +161,7 @@ async def _como_empresa(usuario: Usuario) -> Usuario:
 
 
 async def _asegurar_admin(session: AsyncSession) -> tuple[Usuario, _Cuenta]:
-    cuenta = _Cuenta("administrador", "Héctor Rivas", ADMIN_CORREO, ADMIN_CONTRASENA)
+    cuenta = _Cuenta("administrador", "Héctor Rivas", ADMIN_CORREO, DEMO_CONTRASENA)
     existente = await _usuario_por_correo(session, ADMIN_CORREO)
     if existente is not None:
         print(f"  · admin ya existe ({ADMIN_CORREO})")
@@ -170,13 +169,13 @@ async def _asegurar_admin(session: AsyncSession) -> tuple[Usuario, _Cuenta]:
     admin = Usuario(
         nombre=cuenta.nombre,
         correo=ADMIN_CORREO,
-        contrasena_hash=hash_password(ADMIN_CONTRASENA),
+        contrasena_hash=hash_password(DEMO_CONTRASENA),
         telefono="6641201847",
         tipo_cuenta=TipoCuenta.administrador,
     )
     session.add(admin)
     await session.flush()
-    print(f"  · admin creado ({ADMIN_CORREO} / {ADMIN_CONTRASENA})")
+    print(f"  · admin creado ({ADMIN_CORREO} / {DEMO_CONTRASENA})")
     return admin, cuenta
 
 
