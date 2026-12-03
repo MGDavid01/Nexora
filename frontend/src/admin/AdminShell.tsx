@@ -10,8 +10,7 @@ import {
   SunIcon,
   Building2Icon,
   ShieldIcon,
-  UserRoundIcon,
-  WalletIcon,
+  StoreIcon,
 } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
 import type { Usuario } from "../api";
@@ -60,20 +59,19 @@ const OPERACION: ItemNav[] = [
 ];
 
 const USUARIOS: ItemNav[] = [
-  { to: "/admin/usuarios/clientes", etiqueta: "Clientes", icono: UserRoundIcon, end: true },
-  { to: "/admin/usuarios/negocio", etiqueta: "Negocios y Empresas", icono: Building2Icon, end: true },
+  { to: "/admin/usuarios/negocios", etiqueta: "Negocios", icono: StoreIcon, end: true },
+  { to: "/admin/usuarios/empresas", etiqueta: "Empresas", icono: Building2Icon, end: true },
   { to: "/admin/usuarios/administradores", etiqueta: "Administradores", icono: ShieldIcon, end: true },
 ];
 
 const RUTAS_LISTADO_USUARIOS = new Set([
-  "/admin/usuarios/clientes",
-  "/admin/usuarios/negocio",
+  "/admin/usuarios/negocios",
+  "/admin/usuarios/empresas",
   "/admin/usuarios/administradores",
 ]);
 
 const NEGOCIO: ItemNav[] = [
-  { to: "/admin/ingresos", etiqueta: "Ingresos", icono: WalletIcon },
-  { to: "/admin/reportes", etiqueta: "Reportes", icono: ChartColumnIcon },
+  { to: "/admin/metricas", etiqueta: "Métricas", icono: ChartColumnIcon },
 ];
 
 const SISTEMA: ItemNav[] = [
@@ -136,14 +134,17 @@ function tituloBarra(pathname: string): string {
   if (pathname.startsWith("/proveedor/historial/")) return "Servicio";
   if (pathname.startsWith("/proveedor/historial")) return "Historial";
   if (pathname.startsWith("/proveedor/equipo")) return "Equipo";
-  if (pathname.startsWith("/proveedor/reportes")) return "Reportes";
   if (pathname.startsWith("/proveedor/captura")) return "Captura";
   if (pathname.startsWith("/admin/trabajos/")) return "Expediente";
   if (pathname.startsWith("/admin/trabajos")) return "Trabajos";
+  if (pathname.startsWith("/admin/usuarios/negocios")) return "Negocios";
+  if (pathname.startsWith("/admin/usuarios/empresas")) return "Empresas";
+  if (pathname.startsWith("/admin/usuarios/administradores")) return "Administradores";
   if (pathname.startsWith("/admin/usuarios/") && !RUTAS_LISTADO_USUARIOS.has(pathname)) return "Ficha";
   if (pathname.startsWith("/admin/usuarios")) return "Usuarios";
-  if (pathname.startsWith("/admin/ingresos")) return "Ingresos";
-  if (pathname.startsWith("/admin/reportes")) return "Reportes";
+  if (pathname.startsWith("/admin/metricas")) return "Métricas";
+  if (pathname.startsWith("/admin/ingresos")) return "Métricas";
+  if (pathname.startsWith("/admin/reportes")) return "Métricas";
   if (pathname.startsWith("/admin/dispositivos")) return "Dispositivos";
   if (pathname.startsWith("/admin/auditoria")) return "Auditoría";
   return "Inicio";

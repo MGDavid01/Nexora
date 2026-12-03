@@ -3,7 +3,6 @@ import { UserPlusIcon } from "lucide-react";
 import {
   altaUsuarioEmpresa,
   bajaUsuarioEmpresa,
-  listarReportesPerfil,
   listarUsuariosEmpresa,
   pedirConversion,
   type EmpresaUsuario,
@@ -29,7 +28,6 @@ import {
   type ColumnaLista,
   type TonoPastilla,
 } from "../../vista-lista/VistaLista";
-import { VistaReportes } from "../../vista-lista/VistaReportes";
 import { coincideBusqueda, ordenarPor, useOrden } from "../../vista-lista/orden";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -596,17 +594,6 @@ function etiquetaTipoCuenta(tipo: EmpresaUsuario["tipo_cuenta"]): string {
   if (tipo === "proveedor") return "Proveedor";
   if (tipo === "cliente") return "Cliente";
   return "Administrador";
-}
-
-export function ReportesProveedor() {
-  return (
-    <VistaReportes
-      cargar={listarReportesPerfil}
-      descripcion="Mediciones del perfil empresa o negocio. Las genera el sistema."
-      vacio="Aún no hay mediciones en este perfil."
-      filtroId="filtro-metrica-reportes-proveedor"
-    />
-  );
 }
 
 export function CapturaCampo() {

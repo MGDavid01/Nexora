@@ -10,7 +10,7 @@ import {
   type HistorialItem,
   type Solicitud,
 } from "../api";
-import { useAdminTopbarAcciones, useAdminTopbarTitulo } from "../admin/AdminTopbar";
+import { useAdminTopbarTitulo } from "../admin/AdminTopbar";
 import { lugarDe, type Lugar } from "../herramientas";
 import { useSesion } from "../sesion";
 import { esPendienteInforme } from "../utilidades/formato";
@@ -160,9 +160,6 @@ function TableroRol({ lugar, nombre, fecha }: { lugar: Exclude<Lugar, "administr
   const tituloTopbar = `${saludo(fecha)}, ${nombre}`;
   useAdminTopbarTitulo(tituloTopbar);
 
-  const accionesTopbar = useMemo(() => <p className="dash-fecha tablero-fecha">{fechaLegible(fecha)}</p>, [fecha]);
-  useAdminTopbarAcciones(accionesTopbar);
-
   return (
     <section className="hub-page tablero">
       <div className="metricas">
@@ -213,13 +210,4 @@ function saludo(fecha: Date): string {
   if (hora < 12) return "Buenos días";
   if (hora < 19) return "Buenas tardes";
   return "Buenas noches";
-}
-
-function fechaLegible(fecha: Date): string {
-  const texto = new Intl.DateTimeFormat("es-MX", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  }).format(fecha);
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
 }

@@ -19,17 +19,10 @@ import {
 } from "./paginas/cliente/ServiciosCliente";
 import { SolicitudesProveedor } from "./paginas/proveedor/SolicitudesProveedor";
 import { HistorialProveedor, ServiciosProveedor } from "./paginas/proveedor/ServiciosProveedor";
-import {
-  CapturaCampo,
-  EquipoProveedor,
-  ReportesProveedor,
-} from "./paginas/proveedor/EmpresaPerfil";
-import {
-  AuditoriaAdmin,
-  DispositivosAdmin,
-  IngresosAdmin,
-  ReportesAdmin,
-} from "./paginas/admin/AdminExtension";
+import { CapturaCampo, EquipoProveedor } from "./paginas/proveedor/EmpresaPerfil";
+import { DispositivosAdmin } from "./paginas/admin/AdminExtension";
+import { AuditoriaAdmin } from "./paginas/admin/AuditoriaAdmin";
+import { MetricasAdmin } from "./paginas/admin/MetricasAdmin";
 
 export function App() {
   return (
@@ -55,19 +48,20 @@ export function App() {
         <Route path="/proveedor/historial/:servicioId" element={<SoloLugar lugares={["administrativo"]}><HistorialProveedor /></SoloLugar>} />
         <Route path="/proveedor/equipo" element={<SoloLugar lugares={["administrativo"]}><EquipoProveedor /></SoloLugar>} />
         <Route path="/proveedor/mapa" element={<Navigate to="/proveedor/solicitudes" replace />} />
-        <Route path="/proveedor/reportes" element={<SoloLugar lugares={["administrativo"]}><ReportesProveedor /></SoloLugar>} />
         <Route path="/proveedor/captura" element={<SoloLugar lugares={["tecnico"]}><CapturaCampo /></SoloLugar>} />
 
-        <Route path="/admin/clientes" element={<Navigate to="/admin/usuarios/clientes" replace />} />
-        <Route path="/admin/proveedores" element={<Navigate to="/admin/usuarios/negocio" replace />} />
-        <Route path="/admin/sanciones" element={<Navigate to="/admin/usuarios/negocio" replace />} />
+        <Route path="/admin/clientes" element={<Navigate to="/admin/usuarios/negocios" replace />} />
+        <Route path="/admin/proveedores" element={<Navigate to="/admin/usuarios/empresas" replace />} />
+        <Route path="/admin/sanciones" element={<Navigate to="/admin/usuarios/empresas" replace />} />
         <Route path="/admin/solicitudes" element={<Navigate to="/admin/trabajos" replace />} />
         <Route path="/admin/cotizaciones" element={<Navigate to="/admin/trabajos" replace />} />
         <Route path="/admin/servicios" element={<Navigate to="/admin/trabajos" replace />} />
         <Route path="/admin/calificaciones" element={<Navigate to="/admin/trabajos" replace />} />
         <Route path="/admin/reclamaciones" element={<Navigate to="/admin/trabajos" replace />} />
+        <Route path="/admin/usuarios/clientes" element={<Navigate to="/admin/usuarios/negocios" replace />} />
+        <Route path="/admin/usuarios/negocio" element={<Navigate to="/admin/usuarios/empresas" replace />} />
         <Route
-          path="/admin/usuarios/clientes"
+          path="/admin/usuarios/negocios"
           element={
             <SoloAdministrador>
               <UsuariosAdmin />
@@ -75,7 +69,7 @@ export function App() {
           }
         />
         <Route
-          path="/admin/usuarios/negocio"
+          path="/admin/usuarios/empresas"
           element={
             <SoloAdministrador>
               <UsuariosAdmin />
@@ -90,7 +84,7 @@ export function App() {
             </SoloAdministrador>
           }
         />
-        <Route path="/admin/usuarios" element={<Navigate to="/admin/usuarios/clientes" replace />} />
+        <Route path="/admin/usuarios" element={<Navigate to="/admin/usuarios/negocios" replace />} />
         <Route
           path="/admin/usuarios/:usuarioId"
           element={
@@ -116,21 +110,15 @@ export function App() {
           }
         />
         <Route
-          path="/admin/reportes"
+          path="/admin/metricas"
           element={
             <SoloAdministrador>
-              <ReportesAdmin />
+              <MetricasAdmin />
             </SoloAdministrador>
           }
         />
-        <Route
-          path="/admin/ingresos"
-          element={
-            <SoloAdministrador>
-              <IngresosAdmin />
-            </SoloAdministrador>
-          }
-        />
+        <Route path="/admin/reportes" element={<Navigate to="/admin/metricas" replace />} />
+        <Route path="/admin/ingresos" element={<Navigate to="/admin/metricas" replace />} />
         <Route
           path="/admin/dispositivos"
           element={

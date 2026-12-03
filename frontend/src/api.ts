@@ -335,6 +335,7 @@ export function esProveedor(tipo: TipoCuenta): boolean {
 
 export type UsuarioLista = Usuario & {
   perfil_nombre: string;
+  perfil_tipo: "persona" | "empresa" | null;
   bloqueado: boolean;
   conteo_marcas: number;
   advertencias_ciclo: number;
@@ -997,17 +998,24 @@ export type DispositivoEstatus = Dispositivo & {
   ultimo_dato: string | null;
 };
 
+export type AuditoriaEvento = {
+  id: string;
+  actor_usuario_id: string | null;
+  actor_nombre: string | null;
+  actor_correo: string | null;
+  actor_tipo: string | null;
+  actor_funcion: string | null;
+  accion: string;
+  entidad: string;
+  entidad_id: string | null;
+  entidad_nombre: string | null;
+  detalle: string | null;
+  creado_en: string | null;
+};
+
 export type AuditoriaLista = {
   total: number;
-  eventos: {
-    id: string;
-    actor_usuario_id: string | null;
-    accion: string;
-    entidad: string;
-    entidad_id: string | null;
-    detalle: string | null;
-    creado_en: string | null;
-  }[];
+  eventos: AuditoriaEvento[];
 };
 
 export type MapaVista = {
@@ -1078,9 +1086,19 @@ export function estatusDispositivoAdmin(dispositivoId: string) {
   return api<DispositivoEstatus>(`/api/v1/admin/dispositivos/${dispositivoId}/estatus`);
 }
 
-export function listarAuditoriaAdmin(accion?: string) {
-  const qs = accion ? `?accion=${encodeURIComponent(accion)}` : "";
-  return api<AuditoriaLista>(`/api/v1/admin/auditoria${qs}`);
+export function listarAuditoriaAdmin(opciones?: {
+  accion?: string;
+  entidad?: string;
+  limite?: number;
+  desde?: number;
+}) {
+  const params = new URLSearchParams();
+  if (opciones?.accion) params.set("accion", opciones.accion);
+  if (opciones?.entidad) params.set("entidad", opciones.entidad);
+  if (opciones?.limite) params.set("limite", String(opciones.limite));
+  if (opciones?.desde) params.set("desde", String(opciones.desde));
+  const qs = params.toString();
+  return api<AuditoriaLista>(`/api/v1/admin/auditoria${qs ? `?${qs}` : ""}`);
 }
 
 export function listarConversionesAdmin(pendientes = true) {

@@ -26,6 +26,7 @@ import { Desplegable } from "../components/Desplegable";
 import { cn } from "cn";
 
 export type FamiliaAlta = "cliente" | "proveedor" | "administrador";
+export type DestinoAlta = "negocios" | "empresas" | "administradores";
 
 type PasoDef = { id: string; etiqueta: string };
 type FormaCliente = "persona" | "empresa";
@@ -59,7 +60,7 @@ export function AltaUsuarioDialog({
 }: {
   abierto: boolean;
   onCerrar: () => void;
-  onCreado: (familia: FamiliaAlta) => Promise<void>;
+  onCreado: (destino: DestinoAlta) => Promise<void>;
 }) {
   if (!abierto) return null;
   return <AltaUsuarioCuerpo onCerrar={onCerrar} onCreado={onCreado} />;
@@ -70,7 +71,7 @@ function AltaUsuarioCuerpo({
   onCreado,
 }: {
   onCerrar: () => void;
-  onCreado: (familia: FamiliaAlta) => Promise<void>;
+  onCreado: (destino: DestinoAlta) => Promise<void>;
 }) {
   const [paso, setPaso] = useState(0);
   const [familia, setFamilia] = useState<FamiliaAlta | null>(null);
@@ -143,7 +144,7 @@ function AltaUsuarioCuerpo({
     setEnviando(true);
     try {
       await enviarAlta(new FormData(formulario), familia, formaCliente, formaProveedor);
-      await onCreado(familia);
+      await onCreado(destinoAlta(familia, formaCliente, formaProveedor));
     } catch (causa) {
       setError(causa instanceof Error ? causa.message : "No se pudo registrar");
     } finally {
@@ -674,6 +675,16 @@ function validarPasoAlta(
     return null;
   }
   return null;
+}
+
+function destinoAlta(
+  familia: FamiliaAlta,
+  formaCliente: FormaCliente,
+  formaProveedor: FormaProveedor,
+): DestinoAlta {
+  if (familia === "administrador") return "administradores";
+  if (familia === "proveedor") return formaProveedor === "negocio" ? "negocios" : "empresas";
+  return formaCliente === "empresa" ? "empresas" : "negocios";
 }
 
 async function enviarAlta(

@@ -1,5 +1,4 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { FileBarChartIcon, PlusIcon } from "lucide-react";
 import {
   altaDispositivoAdmin,
@@ -8,31 +7,25 @@ import {
   desasignarDispositivoAdmin,
   esProveedor,
   estatusDispositivoAdmin,
-  listarAuditoriaAdmin,
   listarConversionesAdmin,
   listarDispositivosAdmin,
-  listarReportesAdmin,
   listarUsuariosAdmin,
-  obtenerIngresosAdmin,
   rechazarConversionAdmin,
   type Conversion,
   type Dispositivo,
   type UsuarioLista,
 } from "../../api";
-import { dineroMxn, fechaCorta } from "../../utilidades/formato";
+import { fechaCorta } from "../../utilidades/formato";
 import {
   Ausente,
   AvisoLista,
   BarraLista,
   AccionesFila,
   BotonTexto,
-  CeldaDoble,
-  CeldaFecha,
   CeldaPrincipal,
   EstadoLista,
   FiltroLista,
   FilaLista,
-  KpisLista,
   ListaScroll,
   Pastilla,
   PieLista,
@@ -41,8 +34,7 @@ import {
   type ColumnaLista,
   type TonoPastilla,
 } from "../../vista-lista/VistaLista";
-import { VistaReportes } from "../../vista-lista/VistaReportes";
-import { coincideBusqueda, marcaTiempo, ordenarPor, useOrden } from "../../vista-lista/orden";
+import { coincideBusqueda, ordenarPor, useOrden } from "../../vista-lista/orden";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
@@ -56,147 +48,6 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Desplegable } from "../../components/Desplegable";
-
-export function ReportesAdmin() {
-  return (
-    <VistaReportes
-      cargar={listarReportesAdmin}
-      descripcion="Mediciones de las acciones de un perfil. No sustituyen al historial de servicios."
-      vacio="Cuando el sistema registre mediciones, aparecerán aquí."
-      filtroId="filtro-metrica-reportes"
-    />
-  );
-}
-
-type DatosIngresos = Awaited<ReturnType<typeof obtenerIngresosAdmin>>;
-type ColIngreso = "servicio" | "costo" | "porcentaje" | "comision";
-const COLUMNAS_INGRESO: ColumnaLista<ColIngreso>[] = [
-  { id: "servicio", etiqueta: "Servicio", ancho: "40%" },
-  { id: "costo", etiqueta: "Costo", ancho: "20%", alinear: "derecha" },
-  { id: "porcentaje", etiqueta: "Porcentaje", ancho: "16%", alinear: "derecha" },
-  { id: "comision", etiqueta: "Comisión", ancho: "24%", alinear: "derecha" },
-];
-
-export function IngresosAdmin() {
-  const navigate = useNavigate();
-  const [datos, setDatos] = useState<DatosIngresos | null>(null);
-  const [error, setError] = useState("");
-  const [cargando, setCargando] = useState(true);
-  const [busqueda, setBusqueda] = useState("");
-  const orden = useOrden<ColIngreso>("comision", "desc", ["costo", "porcentaje", "comision"]);
-
-  async function recargar() {
-    try {
-      const ingresos = await obtenerIngresosAdmin();
-      setDatos(ingresos);
-      setError("");
-    } catch (causa) {
-      setError(causa instanceof Error ? causa.message : "No se pudieron cargar los ingresos");
-    }
-  }
-
-  useEffect(() => {
-    void recargar().finally(() => setCargando(false));
-  }, []);
-
-  const comisiones = datos?.comisiones ?? [];
-
-  const visibles = useMemo(
-    () =>
-      ordenarPor(
-        comisiones.filter((c) =>
-          coincideBusqueda(
-            busqueda,
-            c.servicio_id,
-            idCorto(c.servicio_id),
-            c.titulo,
-            String(c.costo_mxn),
-            String(c.porcentaje),
-            String(c.comision_mxn),
-          ),
-        ),
-        orden,
-        {
-          servicio: (c) => c.titulo ?? c.servicio_id,
-          costo: (c) => c.costo_mxn,
-          porcentaje: (c) => c.porcentaje,
-          comision: (c) => c.comision_mxn,
-        },
-      ),
-    [comisiones, busqueda, orden],
-  );
-
-  function restablecer() {
-    setBusqueda("");
-  }
-
-  const kpis = datos ? (
-    <KpisLista
-      items={[
-        { etiqueta: "Comisión acumulada", valor: dineroMxn(datos.comision_total_mxn) },
-        { etiqueta: "Base cobrada", valor: dineroMxn(datos.comision_base_mxn) },
-        { etiqueta: "Cierres", valor: datos.cierres },
-        {
-          etiqueta: "Alquiler ESP32",
-          valor: dineroMxn(datos.alquiler.total_mxn),
-          nota: `${datos.alquiler.dispositivos_asignados} dispositivos asignados`,
-        },
-      ]}
-    />
-  ) : undefined;
-
-  return (
-    <VistaLista
-      titulo="Ingresos"
-      descripcion="Comisión simulada sobre servicios cerrados. No hay cobro ni pasarela."
-      kpis={kpis}
-    >
-      <BarraLista
-        busqueda={busqueda}
-        onBusqueda={setBusqueda}
-        placeholder="Buscar servicio, título o monto"
-        onActualizar={recargar}
-      />
-      {error ? <AvisoLista tono="error">{error}</AvisoLista> : null}
-      <ListaScroll>
-        {cargando ? (
-          <EstadoLista>Cargando ingresos…</EstadoLista>
-        ) : visibles.length === 0 ? (
-          comisiones.length === 0 ? (
-            <EstadoLista>Cuando se cierren servicios, las comisiones aparecerán aquí.</EstadoLista>
-          ) : (
-            <EstadoLista onRestablecer={restablecer}>
-              {busqueda.trim()
-                ? `Ninguna comisión coincide con «${busqueda.trim()}».`
-                : "Ninguna comisión está en este filtro."}
-            </EstadoLista>
-          )
-        ) : (
-          <TablaLista columnas={COLUMNAS_INGRESO} orden={orden}>
-            {visibles.map((c) => {
-              const corto = idCorto(c.servicio_id);
-              const solicitudId = c.solicitud_id;
-              return (
-                <FilaLista
-                  key={c.servicio_id}
-                  onAbrir={solicitudId ? () => navigate(`/admin/trabajos/${solicitudId}`) : undefined}
-                >
-                  <td>
-                    <CeldaPrincipal titulo={c.titulo ?? corto} meta={c.titulo ? corto : undefined} />
-                  </td>
-                  <td className="vl-derecha">{dineroMxn(c.costo_mxn)}</td>
-                  <td className="vl-derecha">{formatoPorcentaje(c.porcentaje)}</td>
-                  <td className="vl-derecha">{dineroMxn(c.comision_mxn)}</td>
-                </FilaLista>
-              );
-            })}
-          </TablaLista>
-        )}
-      </ListaScroll>
-      {!cargando && comisiones.length > 0 ? <PieLista>{visibles.length} en esta vista</PieLista> : null}
-    </VistaLista>
-  );
-}
 
 type ColDispositivo = "dispositivo" | "estatus" | "conexion" | "asignado" | "acciones";
 type FiltroEstatusDisp = "todos" | Dispositivo["estatus"];
@@ -646,125 +497,6 @@ export function DispositivosAdmin() {
   );
 }
 
-type EventoAuditoria = Awaited<ReturnType<typeof listarAuditoriaAdmin>>["eventos"][number];
-type ColAuditoria = "accion" | "entidad" | "detalle" | "fecha";
-
-const COLUMNAS_AUDITORIA: ColumnaLista<ColAuditoria>[] = [
-  { id: "accion", etiqueta: "Acción", ancho: "22%" },
-  { id: "entidad", etiqueta: "Entidad", ancho: "22%" },
-  { id: "detalle", etiqueta: "Detalle", ancho: "36%" },
-  { id: "fecha", etiqueta: "Fecha", ancho: "20%", alinear: "derecha" },
-];
-
-export function AuditoriaAdmin() {
-  const [eventos, setEventos] = useState<EventoAuditoria[]>([]);
-  const [accionesVistas, setAccionesVistas] = useState<string[]>([]);
-  const [filtroAccion, setFiltroAccion] = useState("todas");
-  const [busqueda, setBusqueda] = useState("");
-  const [error, setError] = useState("");
-  const [cargando, setCargando] = useState(true);
-  const orden = useOrden<ColAuditoria>("fecha", "desc", ["fecha"]);
-
-  async function recargar() {
-    try {
-      const datos = await listarAuditoriaAdmin(filtroAccion === "todas" ? undefined : filtroAccion);
-      setEventos(datos.eventos);
-      setAccionesVistas((prev) => fusionarAcciones(prev, datos.eventos.map((e) => e.accion)));
-      setError("");
-    } catch (causa) {
-      setError(causa instanceof Error ? causa.message : "No se pudieron cargar los eventos");
-    }
-  }
-
-  useEffect(() => {
-    void recargar().finally(() => setCargando(false));
-  }, [filtroAccion]);
-
-  const opcionesAccion = useMemo(
-    () => [
-      { valor: "todas", etiqueta: "Todas" },
-      ...accionesVistas.map((a) => ({ valor: a, etiqueta: etiquetaAccion(a) })),
-    ],
-    [accionesVistas],
-  );
-
-  const visibles = useMemo(
-    () =>
-      ordenarPor(
-        eventos.filter((ev) =>
-          coincideBusqueda(busqueda, ev.accion, etiquetaAccion(ev.accion), ev.entidad, etiquetaEntidad(ev.entidad), ev.detalle, ev.entidad_id),
-        ),
-        orden,
-        {
-          accion: (ev) => etiquetaAccion(ev.accion),
-          entidad: (ev) => `${etiquetaEntidad(ev.entidad)} ${ev.entidad_id ?? ""}`,
-          detalle: (ev) => ev.detalle,
-          fecha: (ev) => marcaTiempo(ev.creado_en),
-        },
-      ),
-    [eventos, busqueda, orden],
-  );
-
-  function restablecer() {
-    setBusqueda("");
-    setFiltroAccion("todas");
-  }
-
-  return (
-    <VistaLista titulo="Auditoría" descripcion="Registro de altas, marcas, dispositivos y consultas de historial.">
-      <BarraLista
-        busqueda={busqueda}
-        onBusqueda={setBusqueda}
-        placeholder="Buscar acción, entidad o detalle"
-        onActualizar={recargar}
-      >
-        <FiltroLista
-          id="filtro-accion-auditoria"
-          etiqueta="Acción"
-          valor={filtroAccion}
-          opciones={opcionesAccion}
-          onCambio={setFiltroAccion}
-        />
-      </BarraLista>
-      {error ? <AvisoLista tono="error">{error}</AvisoLista> : null}
-      <ListaScroll>
-        {cargando ? (
-          <EstadoLista>Cargando auditoría…</EstadoLista>
-        ) : visibles.length === 0 ? (
-          eventos.length === 0 && !busqueda.trim() && filtroAccion === "todas" ? (
-            <EstadoLista>Cuando se registren acciones, aparecerán aquí.</EstadoLista>
-          ) : (
-            <EstadoLista onRestablecer={restablecer}>
-              {busqueda.trim()
-                ? `Ningún evento coincide con «${busqueda.trim()}».`
-                : "Ningún evento está en este filtro."}
-            </EstadoLista>
-          )
-        ) : (
-          <TablaLista columnas={COLUMNAS_AUDITORIA} orden={orden}>
-            {visibles.map((ev) => (
-              <FilaLista key={ev.id}>
-                <td>
-                  <Pastilla tono={tonoAccion(ev.accion)}>{etiquetaAccion(ev.accion)}</Pastilla>
-                </td>
-                <td>
-                  <CeldaDoble
-                    arriba={etiquetaEntidad(ev.entidad)}
-                    abajo={ev.entidad_id ? idCorto(ev.entidad_id) : undefined}
-                  />
-                </td>
-                <td>{ev.detalle ? ev.detalle : <Ausente />}</td>
-                <td className="vl-derecha"><CeldaFecha iso={ev.creado_en} /></td>
-              </FilaLista>
-            ))}
-          </TablaLista>
-        )}
-      </ListaScroll>
-      {!cargando && eventos.length > 0 ? <PieLista>{visibles.length} en esta vista</PieLista> : null}
-    </VistaLista>
-  );
-}
-
 export function ConversionesAdmin() {
   const [items, setItems] = useState<Conversion[]>([]);
   const [pendiente, setPendiente] = useState<Conversion | null>(null);
@@ -890,14 +622,6 @@ export function ConversionesAdmin() {
   );
 }
 
-function idCorto(id: string): string {
-  return `#${id.slice(0, 8)}`;
-}
-
-function formatoPorcentaje(valor: number): string {
-  return `${new Intl.NumberFormat("es-MX", { maximumFractionDigits: 2 }).format(valor)} %`;
-}
-
 function etiquetaEstatus(estatus: Dispositivo["estatus"]): string {
   if (estatus === "pool") return "En pool";
   if (estatus === "asignado_cliente") return "Con cliente";
@@ -907,60 +631,6 @@ function etiquetaEstatus(estatus: Dispositivo["estatus"]): string {
 function tonoEstatus(estatus: Dispositivo["estatus"]): TonoPastilla {
   if (estatus === "pool") return "neutra";
   return "acento";
-}
-
-const ACCIONES_AUDITORIA: Record<string, string> = {
-  alta_cuenta: "Alta de cuenta",
-  edicion_cuenta: "Edición de cuenta",
-  baja_procesada: "Baja procesada",
-  marca: "Marca",
-  desbloqueo: "Desbloqueo",
-  consulta_historial: "Consulta de historial",
-  operacion_dispositivo: "Operación de dispositivo",
-  conversion_solicitada: "Conversión solicitada",
-  conversion_autorizada: "Conversión autorizada",
-  conversion_rechazada: "Conversión rechazada",
-  edicion_tarifas: "Edición de tarifas",
-};
-
-const ENTIDADES_AUDITORIA: Record<string, string> = {
-  usuario: "Usuario",
-  sancion: "Sanción",
-  solicitud: "Solicitud",
-  dispositivo_esp32: "Dispositivo ESP32",
-  perfil_cliente: "Perfil de cliente",
-  perfil_proveedor: "Perfil de proveedor",
-  tarifa_tramo: "Tramo de tarifa",
-  tarifa_alquiler: "Tarifa de alquiler",
-};
-
-function legible(clave: string, mapa: Record<string, string>): string {
-  if (mapa[clave]) return mapa[clave];
-  const texto = clave.replaceAll("_", " ");
-  return texto.charAt(0).toUpperCase() + texto.slice(1);
-}
-
-function etiquetaAccion(accion: string): string {
-  return legible(accion, ACCIONES_AUDITORIA);
-}
-
-function etiquetaEntidad(entidad: string): string {
-  return legible(entidad, ENTIDADES_AUDITORIA);
-}
-
-function tonoAccion(accion: string): TonoPastilla {
-  if (accion.includes("baja") || accion.includes("rechaz")) return "negativa";
-  if (accion.includes("marca") || accion.includes("desbloqueo")) return "alerta";
-  if (accion.includes("alta") || accion.includes("autoriz")) return "positiva";
-  return "neutra";
-}
-
-function fusionarAcciones(previas: string[], nuevas: string[]): string[] {
-  const set = new Set(previas);
-  for (const a of nuevas) {
-    if (a) set.add(a);
-  }
-  return [...set].sort((a, b) => a.localeCompare(b, "es"));
 }
 
 function perfilesParaAsignar(

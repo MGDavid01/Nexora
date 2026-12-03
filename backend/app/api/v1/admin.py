@@ -453,9 +453,17 @@ async def consultar_auditoria(
     session: SessionDep,
     administrador: AdministradorActual,
     accion: str | None = None,
+    entidad: str | None = None,
     limite: int = 200,
+    desde: int = 0,
 ) -> AuditoriaListaOut:
-    return await listar_auditoria(session, accion=accion, limite=limite)
+    return await listar_auditoria(
+        session,
+        accion=accion,
+        entidad=entidad,
+        limite=limite,
+        desde=desde,
+    )
 
 
 @router.get("/reportes", response_model=list[ReporteOut])

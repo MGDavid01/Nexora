@@ -77,7 +77,7 @@ function valorParaOrden(metrica: string, valor: string): string | number {
   return !metrica.endsWith("_id") && valor !== "" && !Number.isNaN(n) ? n : valor;
 }
 
-/** Lista de reportes compartida por admin, cliente y proveedor; solo cambia de dónde salen. */
+/** Lista de reportes compartida por admin y cliente; solo cambia de dónde salen. */
 export function VistaReportes({
   cargar,
   descripcion,

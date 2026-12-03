@@ -11,7 +11,6 @@ import {
 import { useSesion } from "../../sesion";
 import {
   dineroMxn,
-  esPendienteInforme,
   plazoRestante,
   proximoPasoServicio,
   tituloEstado,
@@ -29,7 +28,6 @@ import {
   FiltroLista,
   FilaGrupo,
   FilaLista,
-  KpisLista,
   ListaScroll,
   Pastilla,
   PieLista,
@@ -147,7 +145,6 @@ export function ServiciosProveedor() {
         }
         onAbrir={(item) => navigate(`/proveedor/servicios/${item.servicio_id}`)}
         onCotizar={setCotizar}
-        kpis
       />
       {cotizar ? (
         <DialogCotizar
@@ -219,7 +216,6 @@ function TablaServicios({
   onAbrir,
   onCotizar,
   metaDe,
-  kpis,
 }: {
   titulo: string;
   descripcion: string;
@@ -234,7 +230,6 @@ function TablaServicios({
   onAbrir?: (item: HistorialItem) => void;
   onCotizar?: (solicitud: Solicitud) => void;
   metaDe?: (item: HistorialItem) => string | null | undefined;
-  kpis?: boolean;
 }) {
   const [busqueda, setBusqueda] = useState("");
   const [estado, setEstado] = useState("todos");
@@ -302,19 +297,8 @@ function TablaServicios({
     setEstado("todos");
   }
 
-  const tiraKpis = kpis ? (
-    <KpisLista
-      items={[
-        { etiqueta: "Por cotizar", valor: pendientes.filter((s) => s.participacion_estado !== "cotizada").length },
-        { etiqueta: "Activos", valor: items.length },
-        { etiqueta: "En curso", valor: items.filter((i) => i.estado === "en_curso").length },
-        { etiqueta: "Por informe", valor: items.filter((i) => esPendienteInforme(i.estado)).length },
-      ]}
-    />
-  ) : undefined;
-
   return (
-    <VistaLista titulo={titulo} descripcion={descripcion} kpis={!cargando ? tiraKpis : undefined}>
+    <VistaLista titulo={titulo} descripcion={descripcion}>
       <BarraLista
         busqueda={busqueda}
         onBusqueda={setBusqueda}

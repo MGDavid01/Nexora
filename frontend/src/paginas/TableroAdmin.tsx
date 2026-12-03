@@ -288,8 +288,8 @@ export function TableroAdmin() {
                 <div className="card-titulos">
                   <h2>Comisión</h2>
                 </div>
-                <Link to="/admin/ingresos" className="card-link">
-                  Ingresos <LuArrowUpRight aria-hidden />
+                <Link to="/admin/metricas" className="card-link">
+                  Métricas <LuArrowUpRight aria-hidden />
                 </Link>
               </header>
               {cargando ? (

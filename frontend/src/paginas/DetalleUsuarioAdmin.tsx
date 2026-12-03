@@ -15,6 +15,7 @@ import {
   type UsuarioLista,
 } from "../api";
 import { useAdminTopbarContexto } from "../admin/AdminTopbar";
+import { detalleLegible, nombreVisible } from "./admin/auditoria-texto";
 import {
   BloqueMarcas,
   FichaCuenta,
@@ -43,10 +44,11 @@ const fechaCorta = new Intl.DateTimeFormat("es-MX", {
 });
 
 function rutaListadoUsuarios(cuenta: UsuarioLista | null): string {
-  if (!cuenta) return "/admin/usuarios/clientes";
+  if (!cuenta || cuenta.tipo_cuenta === "negocio") return "/admin/usuarios/negocios";
   if (cuenta.tipo_cuenta === "administrador") return "/admin/usuarios/administradores";
-  if (cuenta.tipo_cuenta === "cliente") return "/admin/usuarios/clientes";
-  return "/admin/usuarios/negocio";
+  if (cuenta.tipo_cuenta === "empresa" || cuenta.tipo_cuenta === "proveedor") return "/admin/usuarios/empresas";
+  if (cuenta.perfil_tipo === "empresa") return "/admin/usuarios/empresas";
+  return "/admin/usuarios/negocios";
 }
 
 function tipoVistaDe(cuenta: UsuarioLista): TipoVista {
@@ -721,7 +723,12 @@ function TablaAccionesAdmin({
                 <td>
                   <span className="ficha-crm-caso">{etiquetaAccion(ev.accion)}</span>
                   <span className="ficha-crm-caso-meta">
-                    {[ev.entidad, ev.detalle].filter(Boolean).join(" · ")}
+                    {[
+                      ev.entidad_nombre ? nombreVisible(ev.entidad_nombre, ev.entidad) : null,
+                      detalleLegible(ev.detalle, ev.accion),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
                   </span>
                 </td>
                 <td>{formatearFecha(ev.creado_en)}</td>

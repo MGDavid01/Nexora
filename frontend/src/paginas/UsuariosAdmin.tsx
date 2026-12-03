@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { listarUsuariosAdmin, type UsuarioLista } from "../api";
-import { AltaUsuarioDialog, type FamiliaAlta } from "./AltaUsuarioDialog";
+import { AltaUsuarioDialog, type DestinoAlta } from "./AltaUsuarioDialog";
 import { agruparPerfiles, type PerfilGrupo } from "./usuarios-ficha";
 import {
   FilaCuentaTabla,
@@ -20,16 +20,16 @@ import "../usuarios-admin.css";
 import "../usuarios-v2.css";
 
 type TabAcceso = "todas" | "operan" | "marca" | "bloqueadas" | "baja";
-type LugarFiltro = "todos" | "cliente" | "proveedor" | "administrador" | "negocio";
+type LugarFiltro = "todos" | DestinoAlta;
 
 function esTabAcceso(valor: string | null): valor is TabAcceso {
   return valor === "todas" || valor === "operan" || valor === "marca" || valor === "bloqueadas" || valor === "baja";
 }
 
 function lugarFiltroDesdeRuta(pathname: string): LugarFiltro {
-  if (pathname.startsWith("/admin/usuarios/clientes")) return "cliente";
-  if (pathname.startsWith("/admin/usuarios/negocio")) return "negocio";
-  if (pathname.startsWith("/admin/usuarios/administradores")) return "administrador";
+  if (pathname.startsWith("/admin/usuarios/negocios")) return "negocios";
+  if (pathname.startsWith("/admin/usuarios/empresas")) return "empresas";
+  if (pathname.startsWith("/admin/usuarios/administradores")) return "administradores";
   return "todos";
 }
 type ColumnaOrden = "nombre" | "lugar" | "perfil" | "marcas" | "alta";
@@ -238,9 +238,9 @@ export function UsuariosAdmin() {
                     onChange={(v) => setLugarFiltro(v as LugarFiltro)}
                     opciones={[
                       { valor: "todos", etiqueta: "Todos" },
-                      { valor: "cliente", etiqueta: "Clientes" },
-                      { valor: "negocio", etiqueta: "Negocios y empresas" },
-                      { valor: "administrador", etiqueta: "Administradores" },
+                      { valor: "negocios", etiqueta: "Negocios" },
+                      { valor: "empresas", etiqueta: "Empresas" },
+                      { valor: "administradores", etiqueta: "Administradores" },
                     ]}
                   />
                 </span>
@@ -364,20 +364,14 @@ export function UsuariosAdmin() {
       <AltaUsuarioDialog
         abierto={altaAbierta}
         onCerrar={() => setAltaAbierta(false)}
-        onCreado={async (familia) => {
+        onCreado={async (destino) => {
           setAltaAbierta(false);
           await recargar();
-          navigate(rutaListadoPorAlta(familia));
+          navigate(`/admin/usuarios/${destino}`);
         }}
       />
     </section>
   );
-}
-
-function rutaListadoPorAlta(familia: FamiliaAlta): string {
-  if (familia === "cliente") return "/admin/usuarios/clientes";
-  if (familia === "administrador") return "/admin/usuarios/administradores";
-  return "/admin/usuarios/negocio";
 }
 
 function cuentaOpera(cuenta: UsuarioLista) {
@@ -396,18 +390,16 @@ function pasaTabAcceso(cuenta: UsuarioLista, tab: TabAcceso) {
   return true;
 }
 
+function seccionCuenta(cuenta: UsuarioLista): DestinoAlta {
+  if (cuenta.tipo_cuenta === "administrador") return "administradores";
+  if (cuenta.tipo_cuenta === "empresa" || cuenta.tipo_cuenta === "proveedor") return "empresas";
+  if (cuenta.tipo_cuenta === "cliente" && cuenta.perfil_tipo === "empresa") return "empresas";
+  return "negocios";
+}
+
 function pasaLugar(cuenta: UsuarioLista, lugar: LugarFiltro) {
   if (lugar === "todos") return true;
-  if (lugar === "administrador") return cuenta.tipo_cuenta === "administrador";
-  if (lugar === "cliente") return cuenta.tipo_cuenta === "cliente";
-  if (lugar === "negocio") {
-    return (
-      cuenta.tipo_cuenta === "proveedor" ||
-      cuenta.tipo_cuenta === "empresa" ||
-      cuenta.tipo_cuenta === "negocio"
-    );
-  }
-  return cuenta.tipo_cuenta === "proveedor";
+  return seccionCuenta(cuenta) === lugar;
 }
 
 function pasaBusquedaCuenta(cuenta: UsuarioLista, q: string) {
