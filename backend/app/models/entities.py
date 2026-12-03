@@ -16,7 +16,9 @@ from app.models.enums import (
     EstadoSolicitud,
     FuncionProveedor,
     LadoCalificacion,
+    ModalidadServicio,
     TipoCuenta,
+    TipoEquipoComputo,
     TipoHistorial,
     TipoMarca,
     TipoPerfilCliente,
@@ -170,6 +172,9 @@ class EquipoComputo(SQLModel, table=True):
     id: uuid.UUID = Field(default_factory=_uuid, primary_key=True)
     perfil_cliente_id: uuid.UUID = Field(foreign_key="perfil_cliente.id", index=True)
     nombre: str
+    tipo: TipoEquipoComputo = TipoEquipoComputo.otro
+    marca: str | None = None
+    modelo: str | None = None
     estado: EstadoEquipoComputo = EstadoEquipoComputo.activo
 
 
@@ -193,6 +198,8 @@ class Solicitud(SQLModel, table=True):
     descripcion: str
     estado: EstadoSolicitud = EstadoSolicitud.abierta
     datos_cerrados: bool = False
+    clasificacion_pendiente: bool = False
+    sintoma: str | None = None
     creado_en: datetime | None = Field(
         default=None,
         sa_column=Column(DateTime(timezone=True), server_default=func.now(), nullable=False),
@@ -221,6 +228,8 @@ class Cotizacion(SQLModel, table=True):
     descripcion: str
     costo_mxn: Decimal = Field(sa_column=Column(Numeric(12, 2), nullable=False))
     condiciones: str
+    plazo_inicio_horas: int = 24
+    modalidad: ModalidadServicio = ModalidadServicio.en_sitio
     estado: EstadoCotizacion = EstadoCotizacion.enviada
     creado_en: datetime | None = Field(
         default=None,
@@ -253,6 +262,25 @@ class HistorialServicio(SQLModel, table=True):
     tipo: TipoHistorial
     detalle_pieza: str | None = None
     fecha: datetime = Field(sa_column=Column(DateTime(timezone=True), nullable=False))
+
+
+class Evidencia(SQLModel, table=True):
+    __tablename__ = "evidencia"
+    __table_args__ = (
+        CheckConstraint(
+            "(solicitud_id IS NOT NULL)::int + (historial_servicio_id IS NOT NULL)::int = 1",
+            name="evidencia_un_dueno",
+        ),
+    )
+
+    id: uuid.UUID = Field(default_factory=_uuid, primary_key=True)
+    solicitud_id: uuid.UUID | None = Field(default=None, foreign_key="solicitud.id", index=True)
+    historial_servicio_id: uuid.UUID | None = Field(
+        default=None, foreign_key="historial_servicio.id", index=True
+    )
+    url: str
+    public_id: str | None = None
+    orden: int = 0
 
 
 class Calificacion(SQLModel, table=True):

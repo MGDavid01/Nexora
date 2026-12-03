@@ -1,6 +1,7 @@
+from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
 
 from app.api.deps import SessionDep, UsuarioActual
 from app.schemas.flujo import CotizacionOut, HistorialItemOut, ServicioOut
@@ -13,8 +14,12 @@ router = APIRouter(tags=["proveedor"])
 
 
 @router.get("/proveedor/solicitudes", response_model=list[MercadoSolicitudOut])
-async def listar_mercado(session: SessionDep, usuario: UsuarioActual) -> list[MercadoSolicitudOut]:
-    return await mercado(session, usuario)
+async def listar_mercado(
+    session: SessionDep,
+    usuario: UsuarioActual,
+    ambito: Literal["cobertura", "otras", "todas"] = Query("cobertura"),
+) -> list[MercadoSolicitudOut]:
+    return await mercado(session, usuario, ambito=ambito)
 
 
 @router.get("/proveedor/por-cotizar", response_model=list[MercadoSolicitudOut])

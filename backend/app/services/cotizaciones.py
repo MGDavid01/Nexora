@@ -6,8 +6,11 @@ from sqlmodel import select
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.models.entities import Cotizacion, Participacion, PerfilProveedor, Servicio, Solicitud, Usuario
+from app.models.enums import ModalidadServicio
 from app.models.enums import EstadoCotizacion, EstadoParticipacion, EstadoServicio, EstadoSolicitud, TipoCuenta
 from app.schemas.flujo import CotizacionCrearIn, CotizacionOut, ServicioOut
+from app.services.avisos_negocio import avisar_cotizacion
+from app.services.confianza import ficha_oferente
 from app.services.perfiles import exigir_cliente, exigir_proveedor
 from app.services.reportes import registrar_reporte
 from app.services.vencimientos import PLAZO_COTIZAR, vencer_aceptadas
@@ -21,10 +24,32 @@ def _utc(valor: datetime) -> datetime:
 
 
 async def _out(session: AsyncSession, cotizacion: Cotizacion) -> CotizacionOut:
+    solicitud = await session.get(Solicitud, cotizacion.solicitud_id)
+    ficha = {}
+    if solicitud is not None:
+        ficha = await ficha_oferente(
+            session,
+            perfil_proveedor_id=cotizacion.perfil_proveedor_id,
+            perfil_cliente_id=solicitud.perfil_cliente_id,
+            solicitud=solicitud,
+        )
     perfil = await session.get(PerfilProveedor, cotizacion.perfil_proveedor_id)
+    nombre = ficha.get("proveedor") or (
+        perfil.nombre_comercial.strip() if perfil and perfil.nombre_comercial else "Proveedor"
+    )
     datos = CotizacionOut.model_validate(cotizacion, from_attributes=True)
-    nombre = perfil.nombre_comercial.strip() if perfil and perfil.nombre_comercial else "Proveedor"
-    return datos.model_copy(update={"proveedor": nombre or "Proveedor"})
+    return datos.model_copy(
+        update={
+            "proveedor": nombre or "Proveedor",
+            "plazo_inicio_horas": getattr(cotizacion, "plazo_inicio_horas", 24) or 24,
+            "modalidad": getattr(cotizacion, "modalidad", None) or ModalidadServicio.en_sitio,
+            "categorias": ficha.get("categorias") or [],
+            "promedio_manual": ficha.get("promedio_manual"),
+            "n_calificaciones_manuales": ficha.get("n_calificaciones_manuales") or 0,
+            "servicios_cerrados_con_cliente": ficha.get("servicios_cerrados_con_cliente") or 0,
+            "dirigida": bool(ficha.get("dirigida")),
+        }
+    )
 
 
 def _servicio_out(servicio: Servicio) -> ServicioOut:
@@ -84,6 +109,8 @@ async def cotizar(
         descripcion=datos.descripcion,
         costo_mxn=datos.costo_mxn,
         condiciones=datos.condiciones,
+        plazo_inicio_horas=datos.plazo_inicio_horas,
+        modalidad=datos.modalidad,
         estado=EstadoCotizacion.enviada,
     )
     session.add(cotizacion)
@@ -96,6 +123,7 @@ async def cotizar(
         valor=str(cotizacion.costo_mxn),
         perfil_proveedor_id=perfil_id,
     )
+    await avisar_cotizacion(session, solicitud, perfil_id)
     return await _out(session, cotizacion)
 
 

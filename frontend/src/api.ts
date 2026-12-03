@@ -218,6 +218,7 @@ export type ServicioActivoItem = {
   estado: EstadoServicio;
   requisito_avance: string;
   creado_en: string | null;
+  vencido_sin_iniciar?: boolean;
 };
 
 export type CoberturaCategoriaItem = {
@@ -452,6 +453,7 @@ export type TrabajoLista = {
   reclamacion: "abierta" | "cerrada" | null;
   hay_marca: boolean;
   creado_en: string | null;
+  vencido_sin_iniciar?: boolean;
 };
 
 export type FiltrosTrabajosAdmin = {
@@ -641,11 +643,33 @@ export type UbicacionSolicitud = Ubicacion & {
   longitud?: number | string | null;
 };
 
+export type TipoEquipo = "laptop" | "desktop" | "impresora" | "red" | "otro";
+
+export type FotoCaso = {
+  id?: string | null;
+  url: string;
+  public_id?: string | null;
+  orden?: number;
+};
+
+export type EquipoHistorialItem = {
+  servicio_id: string;
+  solicitud_id: string;
+  titulo: string;
+  tipo_informe: string | null;
+  fecha: string | null;
+  estado: string;
+};
+
 export type EquipoComputo = {
   id: string;
   perfil_cliente_id: string;
   nombre: string;
+  tipo?: TipoEquipo | string;
+  marca?: string | null;
+  modelo?: string | null;
   estado: "activo" | "en_mantenimiento" | "inactivo" | string;
+  historial?: EquipoHistorialItem[];
 };
 
 export type Solicitud = {
@@ -659,6 +683,11 @@ export type Solicitud = {
   creado_en: string | null;
   ubicacion: UbicacionSolicitud;
   equipos?: EquipoComputo[];
+  clasificacion_pendiente?: boolean;
+  sintoma?: string | null;
+  fotos?: FotoCaso[];
+  sin_cobertura?: boolean;
+  cubre_categoria?: boolean;
   /** En mercado / por-cotizar: `aceptada` falta cotizar; `cotizada` espera al cliente. */
   participacion_estado?: string | null;
   aceptada_en?: string | null;
@@ -670,8 +699,11 @@ export type SolicitudCrearIn = {
   descripcion: string;
   categoria?: string;
   categoria_id?: string;
+  sintoma?: string | null;
+  clasificacion_pendiente?: boolean;
   dirigida_a_perfil_proveedor_id?: string | null;
   equipo_ids?: string[];
+  fotos?: FotoCaso[];
   ubicacion: Ubicacion;
 };
 
@@ -691,15 +723,24 @@ export type Cotizacion = {
   descripcion: string;
   costo_mxn: string;
   condiciones: string;
+  plazo_inicio_horas?: number;
+  modalidad?: "en_sitio" | "remoto" | string;
   estado: string;
   creado_en: string | null;
   proveedor?: string;
+  categorias?: string[];
+  promedio_manual?: number | null;
+  n_calificaciones_manuales?: number;
+  servicios_cerrados_con_cliente?: number;
+  dirigida?: boolean;
 };
 
 export type CotizacionCrearIn = {
   descripcion: string;
   costo_mxn: string;
   condiciones: string;
+  plazo_inicio_horas?: number;
+  modalidad?: "en_sitio" | "remoto";
 };
 
 export type ServicioFlujo = {
@@ -736,6 +777,8 @@ export type InformeServicio = {
   tipo: string;
   detalle_pieza: string | null;
   fecha: string;
+  fotos?: FotoCaso[];
+  equipos?: EquipoComputo[];
 };
 
 export type ServicioDetalle = ServicioFlujo & {
@@ -750,6 +793,12 @@ export type ServicioDetalle = ServicioFlujo & {
   calificaciones: CalificacionServicio[];
   reclamacion_abierta: ReclamacionServicio | null;
   reclamaciones_abiertas?: ReclamacionServicio[];
+  plazo_inicio_horas?: number | null;
+  modalidad?: "en_sitio" | "remoto" | string | null;
+  inicia_antes_de?: string | null;
+  vencido_sin_iniciar?: boolean;
+  equipos?: EquipoComputo[];
+  fotos_solicitud?: FotoCaso[];
 };
 
 export type HistorialItem = {
@@ -765,6 +814,7 @@ export type HistorialItem = {
   proveedor?: string | null;
   tecnico?: string | null;
   categoria?: string | null;
+  equipos?: EquipoComputo[];
 };
 
 export type InformeIn = {
@@ -772,6 +822,7 @@ export type InformeIn = {
   tipo: "mantenimiento" | "cambio_de_pieza" | "otro_servicio";
   detalle_pieza?: string | null;
   fecha?: string | null;
+  fotos?: FotoCaso[];
 };
 
 export type CalificacionIn = {
@@ -787,6 +838,23 @@ export const CATEGORIAS_SERVICIO = [
   "Hardware",
   "Ciberseguridad",
 ] as const;
+
+export const SINTOMAS_SOLICITUD = [
+  { valor: "no_enciende", etiqueta: "No enciende", categoria: "Hardware", ejemplo: "No da imagen, no responde el botón o se apaga solo." },
+  { valor: "lento", etiqueta: "Va lento", categoria: "Software", ejemplo: "Tarda en abrir programas o se congela." },
+  { valor: "sin_internet", etiqueta: "No hay internet", categoria: "Redes", ejemplo: "No carga páginas, el Wi-Fi no aparece o el cable no da red." },
+  { valor: "error_pantalla", etiqueta: "Error en pantalla", categoria: "Software", ejemplo: "Un recuadro de error, pantalla azul o la app no abre." },
+  { valor: "virus", etiqueta: "Virus o amenaza", categoria: "Ciberseguridad", ejemplo: "Aviso de amenaza, anuncios raros o archivos cifrados." },
+  { valor: "no_seguro", etiqueta: "No estoy seguro", categoria: "Soporte técnico", ejemplo: "Publicamos en soporte técnico y el proveedor ve que falta clasificar." },
+] as const;
+
+export const TIPOS_EQUIPO: { valor: TipoEquipo; etiqueta: string }[] = [
+  { valor: "laptop", etiqueta: "Laptop" },
+  { valor: "desktop", etiqueta: "Escritorio" },
+  { valor: "impresora", etiqueta: "Impresora" },
+  { valor: "red", etiqueta: "Red" },
+  { valor: "otro", etiqueta: "Otro" },
+];
 
 export const CATEGORIAS_RECLAMACION: { valor: string; etiqueta: string }[] = [
   { valor: "sin_iniciar", etiqueta: "El servicio no se inició" },
@@ -828,8 +896,8 @@ export function retirarParticipacion(participacionId: string) {
   return api<Participacion>(`/api/v1/participaciones/${participacionId}/retirar`, { method: "POST" });
 }
 
-export function mercadoProveedor() {
-  return api<Solicitud[]>("/api/v1/proveedor/solicitudes");
+export function mercadoProveedor(ambito: "cobertura" | "otras" | "todas" = "cobertura") {
+  return api<Solicitud[]>(`/api/v1/proveedor/solicitudes?ambito=${ambito}`);
 }
 
 export function porCotizarProveedor() {
@@ -955,11 +1023,24 @@ export function listarEquipos(opciones?: { soloActivos?: boolean }) {
   return api<EquipoComputo[]>(`/api/v1/equipos${q}`);
 }
 
-export function altaEquipo(nombre: string) {
+export function altaEquipo(
+  datos: { nombre: string; tipo?: TipoEquipo | string; marca?: string | null; modelo?: string | null } | string,
+) {
+  const cuerpo = typeof datos === "string" ? { nombre: datos } : datos;
   return api<EquipoComputo>("/api/v1/equipos", {
     method: "POST",
-    body: JSON.stringify({ nombre }),
+    body: JSON.stringify(cuerpo),
   });
+}
+
+export function detalleEquipo(equipoId: string) {
+  return api<EquipoComputo>(`/api/v1/equipos/${equipoId}`);
+}
+
+export function subirFotoCaso(archivo: File) {
+  const datos = new FormData();
+  datos.append("archivo", archivo);
+  return api<FotoCaso>("/api/v1/archivos", { method: "POST", body: datos });
 }
 
 export function borrarEquipo(equipoId: string) {

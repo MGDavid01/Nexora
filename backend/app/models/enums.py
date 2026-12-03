@@ -31,6 +31,55 @@ class EstadoEquipoComputo(str, Enum):
     inactivo = "inactivo"
 
 
+class TipoEquipoComputo(str, Enum):
+    laptop = "laptop"
+    desktop = "desktop"
+    impresora = "impresora"
+    red = "red"
+    otro = "otro"
+
+
+class ModalidadServicio(str, Enum):
+    en_sitio = "en_sitio"
+    remoto = "remoto"
+
+
+class SintomaSolicitud(str, Enum):
+    no_enciende = "no_enciende"
+    lento = "lento"
+    sin_internet = "sin_internet"
+    error_pantalla = "error_pantalla"
+    virus = "virus"
+    no_seguro = "no_seguro"
+
+
+ETIQUETAS_TIPO_EQUIPO: dict[TipoEquipoComputo, str] = {
+    TipoEquipoComputo.laptop: "Laptop",
+    TipoEquipoComputo.desktop: "Escritorio",
+    TipoEquipoComputo.impresora: "Impresora",
+    TipoEquipoComputo.red: "Red",
+    TipoEquipoComputo.otro: "Otro",
+}
+
+
+ETIQUETAS_MODALIDAD: dict[ModalidadServicio, str] = {
+    ModalidadServicio.en_sitio: "En sitio",
+    ModalidadServicio.remoto: "Remoto",
+}
+
+
+ETIQUETAS_SINTOMA: dict[SintomaSolicitud, str] = {
+    SintomaSolicitud.no_enciende: "No enciende",
+    SintomaSolicitud.lento: "Va lento",
+    SintomaSolicitud.sin_internet: "No hay internet",
+    SintomaSolicitud.error_pantalla: "Error en pantalla",
+    SintomaSolicitud.virus: "Virus o amenaza",
+    SintomaSolicitud.no_seguro: "No estoy seguro",
+}
+
+PLAZOS_INICIO_HORAS = (24, 48, 72)
+
+
 class EstadoSolicitud(str, Enum):
     abierta = "abierta"
     asignada = "asignada"

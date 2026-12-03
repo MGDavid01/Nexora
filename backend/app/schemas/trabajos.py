@@ -197,6 +197,7 @@ class TrabajoListaOut(BaseModel):
     reclamacion: EstadoReclamacionFiltro | None
     hay_marca: bool
     creado_en: datetime | None
+    vencido_sin_iniciar: bool = False
 
 
 class ExpedienteTrabajoOut(BaseModel):

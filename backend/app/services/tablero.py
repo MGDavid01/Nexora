@@ -83,6 +83,7 @@ async def obtener_tablero_admin(session: AsyncSession) -> TableroAdminOut:
     proveedor_por_id = {p.id: p for p in proveedores}
     categoria_por_id = {cat.id: cat for cat in categorias}
     solicitud_por_id = {s.id: s for s in solicitudes}
+    cotizacion_por_id = {c.id: c for c in cotizaciones}
 
     def nombre_cliente(c: PerfilCliente) -> str:
         if c.nombre_comercial:
@@ -226,6 +227,18 @@ async def obtener_tablero_admin(session: AsyncSession) -> TableroAdminOut:
         else:
             requisito = "No cancelable; falta registrar historial para cerrar (RN-007/008)"
 
+        cotizacion = cotizacion_por_id.get(srv.cotizacion_id)
+        plazo = getattr(cotizacion, "plazo_inicio_horas", None) if cotizacion else None
+        creado_srv = _asegurar_utc(srv.creado_en, ahora) if srv.creado_en else None
+        vencido_inicio = (
+            srv.estado == EstadoServicio.pendiente
+            and creado_srv is not None
+            and plazo is not None
+            and ahora > creado_srv + timedelta(hours=int(plazo))
+        )
+        if vencido_inicio:
+            requisito = f"Sin iniciar > {int(plazo)} h"
+
         servicios_items.append(
             ServicioActivoItem(
                 id=srv.id,
@@ -235,6 +248,7 @@ async def obtener_tablero_admin(session: AsyncSession) -> TableroAdminOut:
                 estado=srv.estado,
                 requisito_avance=requisito,
                 creado_en=srv.creado_en,
+                vencido_sin_iniciar=vencido_inicio,
             )
         )
 
@@ -346,9 +360,9 @@ async def obtener_tablero_admin(session: AsyncSession) -> TableroAdminOut:
     calificaciones_manuales = calificaciones_totales - calificaciones_automaticas_45
     calificaciones_bajas = sum(1 for cal in calificaciones if cal.valor <= Decimal("3.0"))
     promedio_calificacion: float | None = None
-    if calificaciones_totales > 0:
-        suma = sum((cal.valor for cal in calificaciones), Decimal("0"))
-        promedio_calificacion = round(float(suma / Decimal(calificaciones_totales)), 2)
+    if calificaciones_manuales > 0:
+        suma = sum((cal.valor for cal in calificaciones if not cal.es_automatica), Decimal("0"))
+        promedio_calificacion = round(float(suma / Decimal(calificaciones_manuales)), 2)
 
     # Padrón y usuarios
     clientes_activos = sum(1 for c in clientes if not c.bloqueado)

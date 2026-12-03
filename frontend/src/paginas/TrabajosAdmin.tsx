@@ -269,6 +269,9 @@ export function TrabajosAdmin() {
                 </td>
                 <td>
                   <Pastilla tono={tonoEstadoTrabajo(c)}>{etiquetaEstadoTrabajo(c)}</Pastilla>
+                  {c.vencido_sin_iniciar ? (
+                    <Pastilla tono="negativa">Sin iniciar fuera de plazo</Pastilla>
+                  ) : null}
                 </td>
                 <td>{c.hay_marca ? <Pastilla tono="alerta">Con marca</Pastilla> : <Ausente />}</td>
                 <td>{c.cliente}</td>

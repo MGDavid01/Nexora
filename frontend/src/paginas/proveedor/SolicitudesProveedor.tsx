@@ -27,35 +27,35 @@ export function SolicitudesProveedor() {
   const [porDenegar, setPorDenegar] = useState<string | null>(null);
   const orden = useOrden<ColSolicitud>("creada", "desc", ["creada"]);
 
+  const [ambito, setAmbito] = useState<"cobertura" | "otras">("cobertura");
+
   const recargar = useCallback(async () => {
     try {
-      setLista(await mercadoProveedor());
+      setLista(await mercadoProveedor(ambito));
       setError("");
     } catch (causa) {
       setError(causa instanceof Error ? causa.message : "No se pudo cargar el mercado");
     }
-  }, []);
+  }, [ambito]);
 
   useEffect(() => {
     void recargar().finally(() => setCargando(false));
   }, [recargar]);
 
-  const enTijuana = useMemo(() => lista.filter((s) => esTijuana(s.ubicacion?.ciudad)), [lista]);
-
   const categorias = useMemo(
     () => [
       { valor: "todas", etiqueta: "Todas" },
-      ...[...new Set(enTijuana.map((s) => s.categoria).filter(Boolean))]
+      ...[...new Set(lista.map((s) => s.categoria).filter(Boolean))]
         .sort((a, b) => a.localeCompare(b, "es"))
         .map((c) => ({ valor: c, etiqueta: c })),
     ],
-    [enTijuana],
+    [lista],
   );
 
   const visibles = useMemo(
     () =>
       ordenarPor(
-        enTijuana.filter(
+        lista.filter(
           (s) =>
             (categoria === "todas" || s.categoria === categoria) &&
             coincideBusqueda(
@@ -77,7 +77,7 @@ export function SolicitudesProveedor() {
           accion: () => "",
         },
       ),
-    [enTijuana, categoria, busqueda, orden],
+    [lista, categoria, busqueda, orden],
   );
 
   const pines = useMemo(() => separarSolapes(visibles.map((s, i) => pinDe(s, i + 1))), [visibles]);
@@ -125,7 +125,7 @@ export function SolicitudesProveedor() {
     <VistaLista
       className="sol-mapa-vista"
       titulo="Solicitudes del mercado"
-      descripcion="Solo Tijuana. Acepta o deniega; si aceptas, cotizas en Servicios dentro de 24 horas."
+      descripcion="Por defecto ves las de tus categorías. Acepta o deniega; si aceptas, cotizas en Servicios dentro de 24 horas."
     >
       <BarraLista
         busqueda={busqueda}
@@ -133,6 +133,16 @@ export function SolicitudesProveedor() {
         placeholder="Buscar título, categoría o colonia"
         onActualizar={recargar}
       >
+        <FiltroLista
+          id="filtro-ambito-mercado"
+          etiqueta="Ámbito"
+          valor={ambito}
+          opciones={[
+            { valor: "cobertura", etiqueta: "Tus categorías" },
+            { valor: "otras", etiqueta: "Otras" },
+          ]}
+          onCambio={(v) => setAmbito(v === "otras" ? "otras" : "cobertura")}
+        />
         <FiltroLista
           id="filtro-categoria-solicitudes"
           etiqueta="Categoría"
@@ -147,13 +157,18 @@ export function SolicitudesProveedor() {
         <div className="sol-mapa">
           <MapaSolicitudes pines={pines} seleccionada={seleccionada} onSeleccionar={setSeleccionada} />
         </div>
-        <aside className="sol-mapa-lista" aria-label="Solicitudes en Tijuana">
+        <aside className="sol-mapa-lista" aria-label="Solicitudes del mercado">
           {cargando ? (
             <EstadoLista variante="carga">Cargando mercado</EstadoLista>
           ) : visibles.length === 0 ? (
-            enTijuana.length === 0 ? (
-              <EstadoLista variante="vacio" titulo="Mercado vacío en Tijuana">
-                No hay solicitudes abiertas para las categorías de tu perfil.
+            lista.length === 0 ? (
+              <EstadoLista
+                variante="vacio"
+                titulo={ambito === "cobertura" ? "Sin solicitudes en tus categorías" : "Sin solicitudes en otras categorías"}
+              >
+                {ambito === "cobertura"
+                  ? "No hay solicitudes abiertas en tus categorías."
+                  : "No hay solicitudes en otras categorías."}
               </EstadoLista>
             ) : (
               <EstadoLista variante="filtro" titulo="Nada coincide" onRestablecer={restablecer}>
@@ -185,6 +200,7 @@ export function SolicitudesProveedor() {
                         {s.descripcion ? <span className="sol-mapa-card-meta">{s.descripcion}</span> : null}
                         <span className="sol-mapa-card-lugar">
                           {s.categoria || "Sin categoría"}
+                          {s.clasificacion_pendiente ? " · clasificación pendiente" : ""}
                           {s.ubicacion?.colonia ? ` · ${s.ubicacion.colonia}` : ""}
                           {s.ubicacion?.codigo_postal ? ` · CP ${s.ubicacion.codigo_postal}` : ""}
                         </span>
@@ -275,16 +291,12 @@ export function SolicitudesProveedor() {
       </div>
       {!cargando ? (
         <PieLista>
-          {visibles.length} en Tijuana
-          {visibles.length !== enTijuana.length ? ` · ${enTijuana.length} en total` : ""}
+          {visibles.length} en esta vista
+          {visibles.length !== lista.length ? ` · ${lista.length} en total` : ""}
         </PieLista>
       ) : null}
     </VistaLista>
   );
-}
-
-function esTijuana(ciudad?: string | null): boolean {
-  return (ciudad ?? "").trim().toLowerCase() === "tijuana";
 }
 
 function lugarSolicitud(s: Solicitud): string {

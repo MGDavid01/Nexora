@@ -4,15 +4,18 @@ import { PlusIcon } from "lucide-react";
 import {
   altaEquipo,
   borrarEquipo,
+  detalleEquipo,
   historialPropio,
   listarEquipos,
+  TIPOS_EQUIPO,
   listarReportesPerfil,
   type EquipoComputo,
   type HistorialItem,
   servicioEstaActivo,
 } from "../../api";
-import { dineroMxn, esPendienteInforme, proximoPasoServicio, tituloEstado } from "../../utilidades/formato";
+import { dineroMxn, esPendienteInforme, proximoPasoServicio, tituloEstado, tituloTipoInforme } from "../../utilidades/formato";
 import { tonoEstadoEquipo } from "./estado-tonos";
+import "./cliente-lista.css";
 import { ServicioDetalle } from "../flujo/ServicioDetalle";
 import { recortar, tonoEstadoServicio } from "../flujo/servicio-ui";
 import {
@@ -66,9 +69,9 @@ const COLUMNAS_HISTORIAL: ColumnaLista<ColHistorial>[] = [
 ];
 
 const COLUMNAS_EQUIPO: ColumnaLista<ColEquipo>[] = [
-  { id: "estado", etiqueta: "Estado", ancho: "26%" },
-  { id: "equipo", etiqueta: "Equipo", ancho: "52%" },
-  { id: "acciones", etiqueta: "Acciones", ancho: "22%", ordenable: false },
+  { id: "estado", etiqueta: "Estado", ancho: "18%" },
+  { id: "equipo", etiqueta: "Equipo", ancho: "44%" },
+  { id: "acciones", etiqueta: "Acciones", ancho: "38%", ordenable: false },
 ];
 
 export function ServiciosCliente() {
@@ -310,6 +313,25 @@ export function HistorialCliente() {
                     meta={metaHistorial(i)}
                     avatar={i.proveedor ? { nombre: i.proveedor } : undefined}
                   />
+                  {i.estado === "cerrado" && i.perfil_proveedor_id ? (
+                    <span onClick={(evento) => evento.stopPropagation()}>
+                      <BotonTexto
+                        onClick={() =>
+                          navigate("/cliente/solicitudes", {
+                            state: {
+                              publicar: true,
+                              dirigida: i.perfil_proveedor_id,
+                              equipos: (i.equipos ?? [])
+                                .filter((eq) => eq.estado === "activo")
+                                .map((eq) => eq.id),
+                            },
+                          })
+                        }
+                      >
+                        Solicitar de nuevo a {i.proveedor || "este proveedor"}
+                      </BotonTexto>
+                    </span>
+                  ) : null}
                 </td>
                 <td className="vl-derecha vl-col-movil-oculta">{dineroMxn(i.costo_mxn)}</td>
                 <td className="vl-derecha vl-col-movil-oculta"><CeldaFecha iso={i.informe?.fecha ?? i.creado_en} /></td>
@@ -329,6 +351,7 @@ export function EquiposCliente() {
   const [cargando, setCargando] = useState(true);
   const [busqueda, setBusqueda] = useState("");
   const [altaAbierta, setAltaAbierta] = useState(false);
+  const [expediente, setExpediente] = useState<EquipoComputo | null>(null);
   const [filtroEstado, setFiltroEstado] = useState("todas");
   const orden = useOrden<ColEquipo>("equipo", "asc");
 
@@ -356,7 +379,7 @@ export function EquiposCliente() {
         items.filter(
           (eq) =>
             (filtroEstado === "todas" || eq.estado === filtroEstado) &&
-            coincideBusqueda(busqueda, eq.nombre, eq.estado, tituloEstado(eq.estado)),
+            coincideBusqueda(busqueda, eq.nombre, eq.estado, eq.marca, eq.modelo, eq.tipo, tituloEstado(eq.estado)),
         ),
         orden,
         {
@@ -430,29 +453,49 @@ export function EquiposCliente() {
                     <Pastilla tono={tonoEstadoEquipo(eq.estado)}>{tituloEstado(eq.estado)}</Pastilla>
                   </td>
                   <td>
-                    <CeldaPrincipal titulo={eq.nombre} />
+                    <CeldaPrincipal
+                      titulo={eq.nombre}
+                      meta={[TIPOS_EQUIPO.find((t) => t.valor === eq.tipo)?.etiqueta ?? eq.tipo, eq.marca, eq.modelo]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    />
                   </td>
                   <td className="vl-col-acciones">
-                    {eq.estado === "activo" ? (
+                    <div className="cl-acciones-equipo">
                       <BotonTexto
-                        peligro
                         onClick={() => {
                           void (async () => {
-                            if (!window.confirm(`¿Dar de baja el equipo «${eq.nombre}»? Quedará inactivo.`)) return;
                             try {
-                              await borrarEquipo(eq.id);
-                              await recargar();
+                              setExpediente(await detalleEquipo(eq.id));
                             } catch (causa) {
-                              setError(causa instanceof Error ? causa.message : "No se pudo dar de baja");
+                              setError(causa instanceof Error ? causa.message : "No se pudo abrir el expediente");
                             }
                           })();
                         }}
                       >
-                        Dar de baja
+                        Expediente
                       </BotonTexto>
-                    ) : eq.estado === "en_mantenimiento" ? (
-                      <span className="ayuda">En una solicitud abierta</span>
-                    ) : null}
+                      {eq.estado === "activo" ? (
+                        <BotonTexto
+                          peligro
+                          onClick={() => {
+                            void (async () => {
+                              if (!window.confirm(`¿Dar de baja el equipo «${eq.nombre}»? Quedará inactivo.`)) return;
+                              try {
+                                await borrarEquipo(eq.id);
+                                await recargar();
+                              } catch (causa) {
+                                setError(causa instanceof Error ? causa.message : "No se pudo dar de baja");
+                              }
+                            })();
+                          }}
+                        >
+                          Dar de baja
+                        </BotonTexto>
+                      ) : eq.estado === "en_mantenimiento" ? (
+                        <span className="ayuda">En una solicitud abierta</span>
+                      ) : null}
+                    </div>
                   </td>
                 </FilaLista>
               ))}
@@ -470,6 +513,7 @@ export function EquiposCliente() {
           await recargar();
         }}
       />
+      <ExpedienteEquipoDialog equipo={expediente} onCerrar={() => setExpediente(null)} />
     </>
   );
 }
@@ -506,12 +550,18 @@ function AltaEquipoDialog({
 
   async function onSubmit(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
-    const nombre = String(new FormData(evento.currentTarget).get("nombre") ?? "").trim();
+    const fd = new FormData(evento.currentTarget);
+    const nombre = String(fd.get("nombre") ?? "").trim();
     if (!nombre) return;
     setError("");
     setEnviando(true);
     try {
-      await altaEquipo(nombre);
+      await altaEquipo({
+        nombre,
+        tipo: String(fd.get("tipo") || "otro"),
+        marca: String(fd.get("marca") ?? "").trim() || null,
+        modelo: String(fd.get("modelo") ?? "").trim() || null,
+      });
       await onCreado();
     } catch (causa) {
       setError(causa instanceof Error ? causa.message : "No se pudo registrar");
@@ -525,13 +575,31 @@ function AltaEquipoDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Agregar equipo</DialogTitle>
-          <DialogDescription>Escribe el nombre con el que identificas el equipo.</DialogDescription>
+          <DialogDescription>Nombre, tipo y, si quieres, marca y modelo. Sin número de serie.</DialogDescription>
         </DialogHeader>
         <form onSubmit={(e) => void onSubmit(e)}>
           <FieldGroup>
             <Field>
               <FieldLabel htmlFor="eq-nombre">Nombre</FieldLabel>
               <Input id="eq-nombre" name="nombre" required maxLength={120} autoComplete="off" />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="eq-tipo">Tipo</FieldLabel>
+              <select id="eq-tipo" name="tipo" className="nx-select-nativo" defaultValue="laptop">
+                {TIPOS_EQUIPO.map((t) => (
+                  <option key={t.valor} value={t.valor}>
+                    {t.etiqueta}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="eq-marca">Marca (opcional)</FieldLabel>
+              <Input id="eq-marca" name="marca" maxLength={80} autoComplete="off" />
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="eq-modelo">Modelo (opcional)</FieldLabel>
+              <Input id="eq-modelo" name="modelo" maxLength={80} autoComplete="off" />
             </Field>
             {error ? (
               <Alert variant="destructive">
@@ -548,6 +616,47 @@ function AltaEquipoDialog({
             </Button>
           </DialogFooter>
         </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ExpedienteEquipoDialog({
+  equipo,
+  onCerrar,
+}: {
+  equipo: EquipoComputo | null;
+  onCerrar: () => void;
+}) {
+  if (!equipo) return null;
+  const tipo = TIPOS_EQUIPO.find((t) => t.valor === equipo.tipo)?.etiqueta ?? equipo.tipo;
+  return (
+    <Dialog open onOpenChange={(siguiente) => (!siguiente ? onCerrar() : undefined)}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{equipo.nombre}</DialogTitle>
+          <DialogDescription>
+            {[tipo, equipo.marca, equipo.modelo].filter(Boolean).join(" · ") || "Sin ficha extra"}
+          </DialogDescription>
+        </DialogHeader>
+        {equipo.historial && equipo.historial.length > 0 ? (
+          <ul className="cl-equipos-vincular">
+            {equipo.historial.map((h) => (
+              <li key={h.servicio_id}>
+                <Link to={`/cliente/historial/${h.servicio_id}`}>
+                  {h.titulo} · {h.tipo_informe ? tituloTipoInforme(h.tipo_informe) : "sin informe"}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="ayuda">Aún no hay servicios cerrados en este equipo.</p>
+        )}
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onCerrar}>
+            Cerrar
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

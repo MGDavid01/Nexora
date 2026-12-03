@@ -64,8 +64,9 @@ export function TableroCliente() {
       setPorCalificar(
         vivos.filter((item) => {
           const estado = item.estado.toLowerCase();
-          if (estado === "cerrado" || estado === "cancelado") return false;
-          return !item.calificaciones.some((c) => c.lado === "cliente");
+          if (estado === "cancelado" || !item.informe) return false;
+          const mia = item.calificaciones.find((c) => c.lado === "cliente");
+          return !mia || mia.es_automatica;
         }),
       );
       setReclamaciones(
@@ -125,10 +126,10 @@ export function TableroCliente() {
 
               <div className="zona-pendientes">
                 <ListaPendientes
-                  titulo="Elegir cotizaciones"
+                  titulo="Llegó una cotización"
                   enlace="/cliente/solicitudes"
                   enlaceTexto="Solicitudes"
-                  vacio="Cuando un proveedor cotice, la solicitud aparece aquí para elegir."
+                  vacio="Cuando un proveedor cotice, te avisamos aquí y por correo."
                   cargando={cargando}
                   retraso={140}
                   filas={porElegir.map((item) => ({
@@ -144,7 +145,7 @@ export function TableroCliente() {
                   titulo="Calificar un servicio"
                   enlace="/cliente/servicios"
                   enlaceTexto="Servicios"
-                  vacio="No hay servicios abiertos pendientes de tu calificación."
+                  vacio="Cuando haya informe, califica aquí. El 4.5 automático no cuenta como reputación."
                   cargando={cargando}
                   retraso={180}
                   filas={porCalificar.map((item) => ({

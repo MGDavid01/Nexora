@@ -12,6 +12,7 @@ import {
   type HistorialItem,
   type Solicitud,
 } from "../../api";
+import { GaleriaFotos } from "../flujo/FotosCaso";
 import { useAdminTopbarContexto } from "../../admin/AdminTopbar";
 import { dineroMxn, fechaCorta, fechaDia, tituloEstado, tituloTipoInforme } from "../../utilidades/formato";
 import { Pastilla } from "../../vista-lista/VistaLista";
@@ -311,7 +312,27 @@ export function DetalleSolicitudCliente() {
                   </summary>
                   <div className="dsc-cot-cuerpo">
                     <p>{c.descripcion}</p>
-                    {c.condiciones ? <p className="dsc-ayuda">Condiciones: {c.condiciones}</p> : null}
+                    {c.condiciones ? <p className="dsc-ayuda">Alcance: {c.condiciones}</p> : null}
+                    {c.plazo_inicio_horas || c.modalidad ? (
+                      <p className="dsc-ayuda">
+                        Inicio en {c.plazo_inicio_horas ?? 24} h · {c.modalidad === "remoto" ? "remoto" : "en sitio"}
+                      </p>
+                    ) : null}
+                    <div className="nx-ficha-confianza">
+                      <strong>{c.proveedor || "Proveedor"}</strong>
+                      <span>
+                        {c.n_calificaciones_manuales
+                          ? `Promedio ${Number(c.promedio_manual).toFixed(1)} (${c.n_calificaciones_manuales} ${c.n_calificaciones_manuales === 1 ? "voto" : "votos"})`
+                          : "Sin calificar"}
+                      </span>
+                      <span>
+                        {c.servicios_cerrados_con_cliente
+                          ? `${c.servicios_cerrados_con_cliente} ${c.servicios_cerrados_con_cliente === 1 ? "servicio cerrado" : "servicios cerrados"} contigo`
+                          : "Aún no ha cerrado servicios contigo"}
+                      </span>
+                      {c.categorias && c.categorias.length > 0 ? <span>Atiende: {c.categorias.join(", ")}</span> : null}
+                      {c.dirigida ? <span>Esta solicitud le fue dirigida.</span> : null}
+                    </div>
                     <p className="dsc-cot-fecha">
                       {tituloEstado(c.estado)} · {fechaDia(c.creado_en)}
                     </p>
@@ -375,10 +396,12 @@ export function DetalleSolicitudCliente() {
             <p className="dsc-ayuda">
               {solicitud.datos_cerrados ? "Datos cerrados" : "Datos abiertos"}
               {solicitud.categoria ? ` · categoría ${solicitud.categoria}` : null}
+              {solicitud.clasificacion_pendiente ? " · clasificación pendiente" : null}
               {solicitud.creado_en ? ` · publicada el ${fechaDia(solicitud.creado_en)}` : null}
             </p>
             <h2 className="dsc-pedido-titulo">Descripción</h2>
             <p className="dsc-prosa">{solicitud.descripcion}</p>
+            <GaleriaFotos fotos={solicitud.fotos} etiqueta="Fotos del problema" />
           </div>
           <div className="dsc-divisa" aria-hidden="true" />
           <div className="dsc-foto-zona">
@@ -412,7 +435,12 @@ export function DetalleSolicitudCliente() {
                 <div key={eq.id} className="dsc-fila-equipo">
                   <span>
                     <strong>{eq.nombre}</strong>
-                    <span className="dsc-ayuda">{tituloEstado(eq.estado)}</span>
+                    <span className="dsc-ayuda">
+                      {tituloEstado(eq.estado)}
+                      {eq.tipo ? ` · ${eq.tipo}` : ""}
+                      {eq.marca ? ` · ${eq.marca}` : ""}
+                      {eq.modelo ? ` ${eq.modelo}` : ""}
+                    </span>
                   </span>
                   <Pastilla tono={tonoEstadoEquipo(eq.estado)}>Vinculado</Pastilla>
                 </div>
