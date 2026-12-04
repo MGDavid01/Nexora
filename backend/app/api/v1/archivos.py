@@ -2,7 +2,7 @@ from fastapi import APIRouter, File, UploadFile, status
 
 from app.api.deps import UsuarioActual
 from app.schemas.evidencias import FotoOut
-from app.services.clasificacion import guia_sintomas
+from app.services.clasificacion import guia_publicacion
 from app.services.evidencias import subir_foto_caso
 
 router = APIRouter(tags=["archivos"])
@@ -19,6 +19,6 @@ async def subir_foto(
 
 
 @router.get("/sintomas")
-async def listar_sintomas(usuario: UsuarioActual) -> list[dict[str, str]]:
+async def listar_sintomas(usuario: UsuarioActual) -> dict[str, object]:
     _ = usuario
-    return guia_sintomas()
+    return guia_publicacion()

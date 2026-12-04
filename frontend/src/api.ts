@@ -229,6 +229,15 @@ export type CoberturaCategoriaItem = {
   sin_cobertura: boolean;
 };
 
+export type CoberturaParItem = {
+  intencion: string;
+  codigo: string;
+  etiqueta: string;
+  proveedores_activos: number;
+  solicitudes_abiertas: number;
+  sin_cobertura: boolean;
+};
+
 export type PadronRecienteItem = {
   perfil_id: string;
   nombre: string;
@@ -305,12 +314,64 @@ export type TableroAdminOut = {
   solicitudes_atencion: SolicitudAbiertaItem[];
   servicios_activos: ServicioActivoItem[];
   cobertura_categorias: CoberturaCategoriaItem[];
+  cobertura_pares?: CoberturaParItem[];
   padron_reciente: PadronRecienteItem[];
   inicio: InicioAdmin;
 };
 
 export function obtenerTableroAdmin() {
   return api<TableroAdminOut>("/api/v1/admin/tablero");
+}
+
+export type KpisTableroProveedor = {
+  mercado_visible: number;
+  pendientes_sin_cotizar: number;
+  cotizaciones_en_espera: number;
+  participaciones_aceptadas_abiertas: number;
+  participaciones_rechazadas: number;
+  participaciones_vencidas: number;
+  participaciones_retiradas: number;
+  participaciones_en_plazo: number;
+  participaciones_por_vencer_6h: number;
+  cotizaciones_enviadas_activas: number;
+  cotizaciones_aceptadas: number;
+  cotizaciones_rechazadas: number;
+  cotizaciones_descartadas: number;
+  servicios_activos: number;
+  servicios_sin_tecnico: number;
+  servicios_en_curso: number;
+  servicios_pendiente_historial: number;
+  servicios_cerrados: number;
+  servicios_cancelados: number;
+  promedio_calificacion: number | null;
+  calificaciones_totales: number;
+  calificaciones_manuales: number;
+  calificaciones_automaticas_45: number;
+  calificaciones_bajas: number;
+  reclamaciones_abiertas: number;
+  reclamaciones_totales: number;
+  marcas_totales: number;
+  bloqueado: boolean;
+  en_riesgo: boolean;
+  vencimientos_24h: number;
+};
+
+export type CoberturaDemandaParItem = {
+  intencion: string;
+  codigo: string;
+  etiqueta: string;
+  atiende: boolean;
+  demanda_abierta: number;
+  sin_atender: boolean;
+};
+
+export type TableroProveedorOut = {
+  kpis: KpisTableroProveedor;
+  cobertura_pares: CoberturaDemandaParItem[];
+};
+
+export function obtenerTableroProveedor() {
+  return api<TableroProveedorOut>("/api/v1/proveedor/tablero");
 }
 
 export type TipoMarca = "advertencia" | "sancion";
@@ -444,6 +505,8 @@ export type TrabajoLista = {
   cliente: string;
   perfil_cliente_id: string;
   categoria: string;
+  intencion?: string;
+  sintoma?: string | null;
   etapa: EtapaTrabajo;
   estado_solicitud: string;
   cierre: "abierto" | "cerrado";
@@ -494,6 +557,9 @@ export type SolicitudTrabajo = {
   dirigida_a_perfil_proveedor_id: string | null;
   datos_cerrados: boolean;
   creado_en: string | null;
+  clasificacion_pendiente?: boolean;
+  intencion?: string | null;
+  sintoma?: string | null;
   ubicacion: UbicacionTrabajo | null;
 };
 
@@ -684,9 +750,12 @@ export type Solicitud = {
   ubicacion: UbicacionSolicitud;
   equipos?: EquipoComputo[];
   clasificacion_pendiente?: boolean;
+  intencion?: string | null;
   sintoma?: string | null;
   fotos?: FotoCaso[];
   sin_cobertura?: boolean;
+  cubre?: boolean;
+  /** @deprecated legado API */
   cubre_categoria?: boolean;
   /** En mercado / por-cotizar: `aceptada` falta cotizar; `cotizada` espera al cliente. */
   participacion_estado?: string | null;
@@ -699,6 +768,7 @@ export type SolicitudCrearIn = {
   descripcion: string;
   categoria?: string;
   categoria_id?: string;
+  intencion: string;
   sintoma?: string | null;
   clasificacion_pendiente?: boolean;
   dirigida_a_perfil_proveedor_id?: string | null;
@@ -729,6 +799,8 @@ export type Cotizacion = {
   creado_en: string | null;
   proveedor?: string;
   categorias?: string[];
+  intenciones?: string[];
+  cobertura_etiquetas?: string[];
   promedio_manual?: number | null;
   n_calificaciones_manuales?: number;
   servicios_cerrados_con_cliente?: number;
@@ -799,6 +871,11 @@ export type ServicioDetalle = ServicioFlujo & {
   vencido_sin_iniciar?: boolean;
   equipos?: EquipoComputo[];
   fotos_solicitud?: FotoCaso[];
+  ubicacion?: UbicacionSolicitud | null;
+  estado_solicitud?: string | null;
+  datos_cerrados?: boolean;
+  intencion?: string | null;
+  sintoma?: string | null;
 };
 
 export type HistorialItem = {
@@ -817,9 +894,33 @@ export type HistorialItem = {
   equipos?: EquipoComputo[];
 };
 
+export type TipoInforme =
+  | "diagnostico"
+  | "mantenimiento"
+  | "cambio_de_pieza"
+  | "instalacion"
+  | "asesoria"
+  | "otro_servicio";
+
+export const TIPOS_INFORME: { valor: TipoInforme; etiqueta: string }[] = [
+  { valor: "diagnostico", etiqueta: "Diagnóstico" },
+  { valor: "mantenimiento", etiqueta: "Mantenimiento" },
+  { valor: "cambio_de_pieza", etiqueta: "Cambio de pieza" },
+  { valor: "instalacion", etiqueta: "Instalación" },
+  { valor: "asesoria", etiqueta: "Asesoría" },
+  { valor: "otro_servicio", etiqueta: "Otro servicio" },
+];
+
+export function tipoInformeSugerido(intencion: string | null | undefined): TipoInforme {
+  if (intencion === "diagnosticar") return "diagnostico";
+  if (intencion === "instalar") return "instalacion";
+  if (intencion === "asesoria") return "asesoria";
+  return "mantenimiento";
+}
+
 export type InformeIn = {
   descripcion: string;
-  tipo: "mantenimiento" | "cambio_de_pieza" | "otro_servicio";
+  tipo: TipoInforme;
   detalle_pieza?: string | null;
   fecha?: string | null;
   fotos?: FotoCaso[];
@@ -847,6 +948,97 @@ export const SINTOMAS_SOLICITUD = [
   { valor: "virus", etiqueta: "Virus o amenaza", categoria: "Ciberseguridad", ejemplo: "Aviso de amenaza, anuncios raros o archivos cifrados." },
   { valor: "no_seguro", etiqueta: "No estoy seguro", categoria: "Soporte técnico", ejemplo: "Publicamos en soporte técnico y el proveedor ve que falta clasificar." },
 ] as const;
+
+export const INTENCIONES_SOLICITUD = [
+  {
+    valor: "arreglar",
+    etiqueta: "Que lo revisen y lo dejen funcionando",
+    etiquetaCorta: "Arreglar",
+    texto: "Hay un equipo o un sistema que ya no trabaja bien.",
+  },
+  {
+    valor: "diagnosticar",
+    etiqueta: "Solo diagnóstico",
+    etiquetaCorta: "Diagnóstico",
+    texto: "Que me digan qué tiene, sin compromiso de reparación.",
+  },
+  {
+    valor: "instalar",
+    etiqueta: "Instalar o configurar algo nuevo",
+    etiquetaCorta: "Instalar",
+    texto: "Aún no está; red, cámaras, Windows, punto de venta, etc.",
+  },
+  {
+    valor: "asesoria",
+    etiqueta: "Asesoría",
+    etiquetaCorta: "Asesoría",
+    texto: "Orientación (qué comprar, cómo dejar la red o los respaldos). Sin visita de reparación.",
+  },
+] as const;
+
+export const RAZONES_INSTALAR = [
+  { valor: "red", etiqueta: "Red", categoria: "Redes", ejemplo: "Cableado, Wi-Fi, puntos de red." },
+  { valor: "camaras", etiqueta: "Cámaras", categoria: "Redes", ejemplo: "Cámaras y grabación." },
+  { valor: "software", etiqueta: "Software", categoria: "Software", ejemplo: "Windows, Office, sistema de oficina." },
+  { valor: "pos", etiqueta: "Punto de venta", categoria: "Software", ejemplo: "Punto de venta o caja." },
+  { valor: "otro", etiqueta: "Otra instalación", categoria: "Soporte técnico", ejemplo: "Otra instalación; el proveedor ve clasificación pendiente." },
+] as const;
+
+export const RAZONES_ASESORIA = [
+  { valor: "compras", etiqueta: "Compras", categoria: "Soporte técnico", ejemplo: "Qué equipo o licencia conviene." },
+  { valor: "seguridad", etiqueta: "Seguridad", categoria: "Ciberseguridad", ejemplo: "Contraseñas, amenazas, endurecer." },
+  { valor: "respaldos", etiqueta: "Respaldos", categoria: "Soporte técnico", ejemplo: "Copias y recuperación." },
+  { valor: "red", etiqueta: "Red", categoria: "Redes", ejemplo: "Cómo dejar internet o Wi-Fi." },
+  { valor: "otro", etiqueta: "Otra asesoría", categoria: "Soporte técnico", ejemplo: "Otra asesoría; el proveedor ve clasificación pendiente." },
+] as const;
+
+export type GuiaRazon = {
+  valor: string;
+  etiqueta: string;
+  categoria: string;
+  ejemplo: string;
+};
+
+export function razonesDeIntencion(intencion: string | null | undefined): readonly GuiaRazon[] {
+  if (intencion === "instalar") return RAZONES_INSTALAR;
+  if (intencion === "asesoria") return RAZONES_ASESORIA;
+  if (intencion === "arreglar" || intencion === "diagnosticar") return SINTOMAS_SOLICITUD;
+  return [];
+}
+
+export function etiquetaIntencion(valor: string | null | undefined): string {
+  return INTENCIONES_SOLICITUD.find((item) => item.valor === valor)?.etiqueta ?? valor ?? "";
+}
+
+/** Chips, dropdowns y filtros (mercado); el wizard y el perfil usan `etiqueta` + `texto`. */
+export function etiquetaCortaIntencion(valor: string | null | undefined): string {
+  const item = INTENCIONES_SOLICITUD.find((row) => row.valor === valor);
+  return item?.etiquetaCorta ?? item?.etiqueta ?? valor ?? "";
+}
+
+export function etiquetaRazon(intencion: string | null | undefined, valor: string | null | undefined): string {
+  if (!valor) return "";
+  return razonesDeIntencion(intencion).find((item) => item.valor === valor)?.etiqueta ?? valor;
+}
+
+export function textoPedido(
+  intencion: string | null | undefined,
+  sintoma: string | null | undefined,
+  categoriaFallback?: string,
+): string {
+  if (intencion) {
+    const parte = [etiquetaIntencion(intencion), sintoma ? etiquetaRazon(intencion, sintoma) : ""]
+      .filter(Boolean)
+      .join(" · ");
+    if (parte) return parte;
+  }
+  return categoriaFallback || "—";
+}
+
+export function esClasificacionPendiente(intencion: string | null | undefined, razon: string | null | undefined): boolean {
+  if (intencion === "instalar" || intencion === "asesoria") return razon === "otro";
+  return razon === "no_seguro";
+}
 
 export const TIPOS_EQUIPO: { valor: TipoEquipo; etiqueta: string }[] = [
   { valor: "laptop", etiqueta: "Laptop" },
@@ -896,8 +1088,63 @@ export function retirarParticipacion(participacionId: string) {
   return api<Participacion>(`/api/v1/participaciones/${participacionId}/retirar`, { method: "POST" });
 }
 
-export function mercadoProveedor(ambito: "cobertura" | "otras" | "todas" = "cobertura") {
-  return api<Solicitud[]>(`/api/v1/proveedor/solicitudes?ambito=${ambito}`);
+export type MercadoLista = {
+  solicitudes: Solicitud[];
+  avisos: string[];
+};
+
+export type PerfilProveedorCobertura = {
+  perfil_proveedor_id: string;
+  nombre_comercial: string;
+  descripcion: string;
+  intenciones: string[];
+  razones: Array<{
+    intencion: string;
+    codigo: string;
+    etiqueta_intencion: string;
+    etiqueta_razon: string;
+  }>;
+  categorias_derivadas: string[];
+};
+
+export type EditarPerfilProveedorIn = {
+  nombre_comercial?: string;
+  descripcion?: string;
+  cobertura: {
+    intenciones: string[];
+    razones: Array<{ intencion: string; codigo: string }>;
+  };
+};
+
+export function mercadoProveedor(filtros?: { intenciones?: string[]; sintomas?: string[] }) {
+  const q = new URLSearchParams();
+  for (const valor of filtros?.intenciones ?? []) q.append("intenciones", valor);
+  for (const valor of filtros?.sintomas ?? []) q.append("sintomas", valor);
+  const consulta = q.toString();
+  return api<MercadoLista>(`/api/v1/proveedor/solicitudes${consulta ? `?${consulta}` : ""}`);
+}
+
+export function obtenerPerfilProveedorPropio() {
+  return api<PerfilProveedorCobertura>("/api/v1/proveedor/perfil");
+}
+
+export function editarPerfilProveedorPropio(datos: EditarPerfilProveedorIn) {
+  return api<PerfilProveedorCobertura>("/api/v1/proveedor/perfil", { method: "PATCH", body: JSON.stringify(datos) });
+}
+
+export function obtenerPerfilProveedorAdmin(perfilId: string) {
+  return api<PerfilProveedorCobertura>(`/api/v1/admin/perfiles-proveedor/${perfilId}`);
+}
+
+export function editarPerfilProveedorAdmin(perfilId: string, datos: EditarPerfilProveedorIn) {
+  return api<PerfilProveedorCobertura>(`/api/v1/admin/perfiles-proveedor/${perfilId}`, {
+    method: "PATCH",
+    body: JSON.stringify(datos),
+  });
+}
+
+export function categoriasProveedor() {
+  return api<string[]>("/api/v1/proveedor/categorias");
 }
 
 export function porCotizarProveedor() {
@@ -1047,6 +1294,17 @@ export function borrarEquipo(equipoId: string) {
   return api<void>(`/api/v1/equipos/${equipoId}`, { method: "DELETE" });
 }
 
+export type ConversionPedirEstado = {
+  puede_pedir: boolean;
+  motivo: string | null;
+  solicitudes_activas: number;
+  conversion_pendiente: boolean;
+};
+
+export function estadoConversion() {
+  return api<ConversionPedirEstado>("/api/v1/empresa/conversion/estado");
+}
+
 export function pedirConversion(hacia: "empresa" | "negocio") {
   return api<Conversion>("/api/v1/empresa/conversion", {
     method: "POST",
@@ -1149,10 +1407,6 @@ export function registrarNegocioAdmin(datos: Record<string, unknown>) {
   return api<Usuario>("/api/v1/admin/negocios", { method: "POST", body: JSON.stringify(datos) });
 }
 
-export function listarReportesPerfil() {
-  return api<Reporte[]>("/api/v1/reportes");
-}
-
 export function listarReportesAdmin(filtros?: { perfil_cliente_id?: string; perfil_proveedor_id?: string }) {
   const params = new URLSearchParams();
   if (filtros?.perfil_cliente_id) params.set("perfil_cliente_id", filtros.perfil_cliente_id);
@@ -1163,6 +1417,44 @@ export function listarReportesAdmin(filtros?: { perfil_cliente_id?: string; perf
 
 export function obtenerIngresosAdmin() {
   return api<IngresosAdmin>("/api/v1/admin/ingresos");
+}
+
+export type TarifaTramo = {
+  id: string;
+  costo_desde_mxn: string;
+  costo_hasta_mxn: string | null;
+  porcentaje: string;
+  actualizado_en: string | null;
+};
+
+export type TarifaAlquiler = {
+  id: string;
+  clave: string;
+  porcentaje_n: string;
+  actualizado_en: string | null;
+};
+
+export type Tarifas = {
+  tramos: TarifaTramo[];
+  alquiler: TarifaAlquiler | null;
+};
+
+export function consultarTarifasAdmin() {
+  return api<Tarifas>("/api/v1/admin/tarifas");
+}
+
+export function editarTramoTarifaAdmin(datos: { id: string; porcentaje: string }) {
+  return api<Tarifas>("/api/v1/admin/tarifas/tramos", {
+    method: "PATCH",
+    body: JSON.stringify(datos),
+  });
+}
+
+export function editarAlquilerTarifaAdmin(porcentajeN: string) {
+  return api<Tarifas>("/api/v1/admin/tarifas/alquiler", {
+    method: "PATCH",
+    body: JSON.stringify({ porcentaje_n: porcentajeN }),
+  });
 }
 
 export function listarDispositivosAdmin() {

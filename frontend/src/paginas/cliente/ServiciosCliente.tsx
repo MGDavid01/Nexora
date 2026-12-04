@@ -8,7 +8,6 @@ import {
   historialPropio,
   listarEquipos,
   TIPOS_EQUIPO,
-  listarReportesPerfil,
   type EquipoComputo,
   type HistorialItem,
   servicioEstaActivo,
@@ -35,7 +34,6 @@ import {
   VistaLista,
   type ColumnaLista,
 } from "../../vista-lista/VistaLista";
-import { VistaReportes } from "../../vista-lista/VistaReportes";
 import { coincideBusqueda, marcaTiempo, ordenarPor, useOrden } from "../../vista-lista/orden";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -128,7 +126,7 @@ export function ServiciosCliente() {
   }
 
   if (servicioId) {
-    return <ServicioDetalle servicioId={servicioId} volverA="/cliente/servicios" />;
+    return <ServicioDetalle servicioId={servicioId} volverA="/cliente/trabajos" />;
   }
 
   const kpis = (
@@ -170,7 +168,7 @@ export function ServiciosCliente() {
             <EstadoLista
               variante="vacio"
               titulo="No hay servicios activos"
-              accion={<Link to="/cliente/solicitudes">Ver solicitudes</Link>}
+              accion={<Link to="/cliente/trabajos">Ver trabajos</Link>}
             >
               Cuando aceptes una cotización, el trabajo aparece aquí hasta el cierre.
             </EstadoLista>
@@ -265,7 +263,7 @@ export function HistorialCliente() {
   }
 
   if (servicioId) {
-    return <ServicioDetalle servicioId={servicioId} volverA="/cliente/historial" />;
+    return <ServicioDetalle servicioId={servicioId} volverA="/cliente/trabajos?etapa=historial" />;
   }
 
   return (
@@ -317,7 +315,7 @@ export function HistorialCliente() {
                     <span onClick={(evento) => evento.stopPropagation()}>
                       <BotonTexto
                         onClick={() =>
-                          navigate("/cliente/solicitudes", {
+                          navigate("/cliente/trabajos", {
                             state: {
                               publicar: true,
                               dirigida: i.perfil_proveedor_id,
@@ -515,17 +513,6 @@ export function EquiposCliente() {
       />
       <ExpedienteEquipoDialog equipo={expediente} onCerrar={() => setExpediente(null)} />
     </>
-  );
-}
-
-export function ReportesCliente() {
-  return (
-    <VistaReportes
-      cargar={listarReportesPerfil}
-      descripcion="Mediciones que genera el sistema sobre tu perfil. No sustituyen al historial."
-      vacio="Aún no hay mediciones en este perfil."
-      filtroId="filtro-metrica-reportes-cliente"
-    />
   );
 }
 

@@ -11,7 +11,7 @@ from app.models.enums import EstadoCotizacion, EstadoParticipacion, EstadoServic
 from app.schemas.flujo import CotizacionCrearIn, CotizacionOut, ServicioOut
 from app.services.avisos_negocio import avisar_cotizacion
 from app.services.confianza import ficha_oferente
-from app.services.perfiles import exigir_cliente, exigir_proveedor
+from app.services.perfiles import es_lado_campo, exigir_cliente, exigir_proveedor
 from app.services.reportes import registrar_reporte
 from app.services.vencimientos import PLAZO_COTIZAR, vencer_aceptadas
 from app.models.enums import estado_servicio_publico
@@ -44,6 +44,8 @@ async def _out(session: AsyncSession, cotizacion: Cotizacion) -> CotizacionOut:
             "plazo_inicio_horas": getattr(cotizacion, "plazo_inicio_horas", 24) or 24,
             "modalidad": getattr(cotizacion, "modalidad", None) or ModalidadServicio.en_sitio,
             "categorias": ficha.get("categorias") or [],
+            "intenciones": ficha.get("intenciones") or [],
+            "cobertura_etiquetas": ficha.get("cobertura_etiquetas") or [],
             "promedio_manual": ficha.get("promedio_manual"),
             "n_calificaciones_manuales": ficha.get("n_calificaciones_manuales") or 0,
             "servicios_cerrados_con_cliente": ficha.get("servicios_cerrados_con_cliente") or 0,
@@ -148,7 +150,10 @@ async def listar_cotizaciones(session: AsyncSession, usuario: Usuario, solicitud
             if item.solicitud_id == solicitud.id and item.perfil_proveedor_id == perfil_id
         ]
     filas.sort(key=lambda item: (item.creado_en is not None, str(item.creado_en or "")), reverse=True)
-    return [await _out(session, item) for item in filas]
+    salida = [await _out(session, item) for item in filas]
+    if es_lado_campo(usuario):
+        salida = [item.model_copy(update={"costo_mxn": None}) for item in salida]
+    return salida
 
 
 async def rechazar_cotizacion(session: AsyncSession, usuario: Usuario, cotizacion_id: UUID) -> CotizacionOut:

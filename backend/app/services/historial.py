@@ -19,7 +19,7 @@ from app.schemas.flujo import HistorialItemOut, InformeOut
 from app.services.auditoria import registrar_evento
 from app.services.equipos import mapa_equipos_por_solicitud
 from app.services.flujo_servicios import ACTIVOS, nombre_cliente, nombre_proveedor
-from app.services.perfiles import es_lado_administrativo, es_proveedor
+from app.services.perfiles import es_lado_administrativo, es_lado_campo, es_proveedor
 
 
 def _item(
@@ -72,16 +72,17 @@ async def historial_propio(session: AsyncSession, usuario: Usuario) -> list[Hist
                 continue
         else:
             continue
-        salida.append(
-            _item(
-                servicio,
-                solicitud,
-                cotizaciones.get(servicio.cotizacion_id),
-                informes.get(servicio.id),
-                **nombres.para(servicio, solicitud),
-                equipos=equipos.get(servicio.solicitud_id, []),
-            )
+        fila = _item(
+            servicio,
+            solicitud,
+            cotizaciones.get(servicio.cotizacion_id),
+            informes.get(servicio.id),
+            **nombres.para(servicio, solicitud),
+            equipos=equipos.get(servicio.solicitud_id, []),
         )
+        if es_lado_campo(usuario):
+            fila = fila.model_copy(update={"costo_mxn": None})
+        salida.append(fila)
     salida.sort(key=lambda item: (item.creado_en is not None, str(item.creado_en or "")), reverse=True)
     return salida
 

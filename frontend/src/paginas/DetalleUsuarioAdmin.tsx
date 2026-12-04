@@ -31,6 +31,7 @@ import { BarraScroll } from "../components/BarraScroll";
 import { hueDeId, iniciales } from "./usuarios-tabla";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { AdminCoberturaProveedor } from "./admin/AdminCoberturaProveedor";
 import "../usuarios-admin.css";
 import "../usuarios-v2.css";
 
@@ -412,6 +413,16 @@ export function DetalleUsuarioAdmin() {
                 />
               )}
             </SeccionColapsable>
+
+            {perfilActivo.tipo === "proveedor" ? (
+              <SeccionColapsable titulo="Cobertura de trabajo" abierta>
+                <AdminCoberturaProveedor
+                  perfilProveedorId={perfilActivo.id}
+                  onAviso={setAviso}
+                  onError={setError}
+                />
+              </SeccionColapsable>
+            ) : null}
 
             {tipoVista === "empresa" ? (
               <SeccionColapsable

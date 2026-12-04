@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 from fastapi import HTTPException
 
-from app.models.enums import EstadoEquipoComputo, TipoHistorial
+from app.models.enums import EstadoEquipoComputo, IntencionSolicitud, SintomaSolicitud, TipoHistorial
 from app.schemas.equipos import EquipoIn
 from app.schemas.flujo import CotizacionCrearIn, InformeIn, TecnicoIn
 from app.schemas.solicitudes import SolicitudCrearIn
@@ -27,6 +27,8 @@ def _publicar_con(sesion: SesionMemoria, cliente, categoria, equipo_ids: list):
         titulo="Equipo sin red",
         descripcion="No conecta",
         categoria_id=categoria.id,
+        intencion=IntencionSolicitud.arreglar,
+        sintoma=SintomaSolicitud.sin_internet,
         ubicacion={
             "calle_numero": "Calle 1",
             "colonia": "Centro",

@@ -13,6 +13,7 @@ from app.adaptadores.avisos import (
 )
 from app.models.entities import PerfilProveedor, Solicitud, Usuario
 from app.models.enums import TipoCuenta
+from app.services.clasificacion import etiqueta_intencion, etiqueta_razon
 
 logger = logging.getLogger(__name__)
 
@@ -45,16 +46,19 @@ async def avisar_solicitud_nueva(
     session: AsyncSession,
     solicitud: Solicitud,
     *,
-    categoria: str,
     perfiles: list[UUID],
 ) -> None:
+    pedido = (
+        f"{etiqueta_intencion(solicitud.intencion) or solicitud.intencion}"
+        f" · {etiqueta_razon(solicitud.intencion, solicitud.sintoma) or solicitud.sintoma or '—'}"
+    )
     for perfil_id in perfiles:
         for correo in await _correos_proveedor(session, perfil_id):
             try:
                 await aviso_solicitud_nueva(
                     correo_proveedor=correo,
                     titulo_solicitud=solicitud.titulo,
-                    categoria=categoria,
+                    pedido=pedido,
                 )
             except Exception as exc:  # noqa: BLE001
                 logger.info("aviso solicitud nueva omitido: %s", exc)

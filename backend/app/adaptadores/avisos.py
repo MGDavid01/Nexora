@@ -104,15 +104,15 @@ async def aviso_solicitud_nueva(
     *,
     correo_proveedor: str,
     titulo_solicitud: str,
-    categoria: str,
+    pedido: str,
 ) -> ResultadoExterno:
-    asunto = f"Nexora — nueva solicitud de {categoria}"
+    asunto = f"Nexora — nueva solicitud: {pedido}"
     texto = (
-        f"Hay una solicitud abierta de «{categoria}»: «{titulo_solicitud}».\n"
+        f"Hay una solicitud abierta ({pedido}): «{titulo_solicitud}».\n"
         "Entra al mercado de Nexora para aceptarla y cotizar.\n"
     )
     html = (
-        f"<p>Hay una solicitud abierta de <strong>{categoria}</strong>: "
+        f"<p>Hay una solicitud abierta (<strong>{pedido}</strong>): "
         f"<strong>{titulo_solicitud}</strong>.</p>"
         "<p>Entra al mercado de Nexora para aceptarla y cotizar.</p>"
     )

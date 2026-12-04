@@ -18,6 +18,7 @@ from app.models.enums import (
 )
 from app.schemas.equipos import EquipoOut
 from app.schemas.evidencias import FotoIn, FotoOut
+from app.schemas.solicitudes import UbicacionSolicitudOut
 
 
 class CotizacionCrearIn(BaseModel):
@@ -44,7 +45,7 @@ class CotizacionOut(BaseModel):
     perfil_proveedor_id: UUID
     participacion_id: UUID
     descripcion: str
-    costo_mxn: Decimal
+    costo_mxn: Decimal | None = None
     condiciones: str
     plazo_inicio_horas: int = 24
     modalidad: ModalidadServicio = ModalidadServicio.en_sitio
@@ -52,6 +53,8 @@ class CotizacionOut(BaseModel):
     creado_en: datetime | None
     proveedor: str = "Proveedor"
     categorias: list[str] = Field(default_factory=list)
+    intenciones: list[str] = Field(default_factory=list)
+    cobertura_etiquetas: list[str] = Field(default_factory=list)
     promedio_manual: float | None = None
     n_calificaciones_manuales: int = 0
     servicios_cerrados_con_cliente: int = 0
@@ -136,6 +139,8 @@ class ServicioDetalleOut(ServicioOut):
     titulo: str
     categoria: str
     descripcion: str
+    estado_solicitud: str | None = None
+    datos_cerrados: bool = False
     costo_mxn: Decimal | None = None
     cliente: str
     proveedor: str
@@ -150,6 +155,9 @@ class ServicioDetalleOut(ServicioOut):
     vencido_sin_iniciar: bool = False
     equipos: list[EquipoOut] = Field(default_factory=list)
     fotos_solicitud: list[FotoOut] = Field(default_factory=list)
+    ubicacion: UbicacionSolicitudOut | None = None
+    intencion: str | None = None
+    sintoma: str | None = None
 
 
 class HistorialItemOut(BaseModel):
@@ -182,6 +190,13 @@ class BajaUsuarioIn(BaseModel):
 
 class ConversionPedirIn(BaseModel):
     hacia: Literal["empresa", "negocio"]
+
+
+class ConversionPedirEstadoOut(BaseModel):
+    puede_pedir: bool
+    motivo: str | None = None
+    solicitudes_activas: int = 0
+    conversion_pendiente: bool = False
 
 
 class ConversionAutorizarIn(BaseModel):

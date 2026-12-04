@@ -56,19 +56,17 @@ type ItemNav = {
 
 const RUTAS_OPERACION = new Set([
   "/inicio",
-  "/cliente/solicitudes",
-  "/cliente/servicios",
+  "/cliente/trabajos",
   "/proveedor/solicitudes",
-  "/proveedor/servicios",
+  "/proveedor/trabajos",
+  "/proveedor/metricas",
 ]);
 const RUTAS_REGISTRO = new Set([
-  "/cliente/historial",
   "/cliente/equipos",
-  "/proveedor/historial",
   "/proveedor/equipo",
+  "/proveedor/perfil",
 ]);
-const RUTAS_ANALISIS = new Set(["/cliente/reportes"]);
-const RUTAS_CAMPO = new Set(["/proveedor/captura"]);
+const RUTAS_CAMPO = new Set<string>([]);
 
 const OPERACION: ItemNav[] = [
   { to: "/inicio", etiqueta: "Inicio", icono: HouseIcon, end: true },
@@ -140,20 +138,20 @@ function guardarBarraAbierta(usuarioId: string, abierta: boolean) {
 
 function tituloBarra(pathname: string): string {
   if (pathname === "/inicio" || pathname.startsWith("/inicio/")) return "Inicio";
+  if (pathname.startsWith("/cliente/trabajos")) return "Trabajos";
+  if (pathname.startsWith("/cliente/solicitudes/")) return "Solicitud";
   if (pathname.startsWith("/cliente/servicios/")) return "Servicio";
-  if (pathname.startsWith("/proveedor/servicios/")) return "Servicio";
-  if (pathname.startsWith("/cliente/solicitudes")) return "Solicitudes";
-  if (pathname.startsWith("/cliente/servicios")) return "Servicios";
   if (pathname.startsWith("/cliente/historial/")) return "Servicio";
-  if (pathname.startsWith("/cliente/historial")) return "Historial";
+  if (pathname.startsWith("/proveedor/trabajos/solicitudes/")) return "Trabajo";
+  if (pathname.startsWith("/proveedor/trabajos/")) return "Trabajo";
+  if (pathname.startsWith("/proveedor/servicios/")) return "Trabajo";
   if (pathname.startsWith("/cliente/equipos")) return "Equipos";
-  if (pathname.startsWith("/cliente/reportes")) return "Reportes";
   if (pathname.startsWith("/proveedor/solicitudes")) return "Solicitudes";
-  if (pathname.startsWith("/proveedor/servicios")) return "Servicios";
-  if (pathname.startsWith("/proveedor/historial/")) return "Servicio";
-  if (pathname.startsWith("/proveedor/historial")) return "Historial";
+  if (pathname.startsWith("/proveedor/metricas")) return "Métricas";
+  if (pathname.startsWith("/proveedor/trabajos")) return "Trabajos";
+  if (pathname.startsWith("/proveedor/servicios")) return "Trabajos";
+  if (pathname.startsWith("/proveedor/historial")) return "Trabajos";
   if (pathname.startsWith("/proveedor/equipo")) return "Equipo";
-  if (pathname.startsWith("/proveedor/captura")) return "Captura";
   if (pathname.startsWith("/admin/trabajos/")) return "Expediente";
   if (pathname.startsWith("/admin/trabajos")) return "Trabajos";
   if (pathname.startsWith("/admin/usuarios/clientes")) return "Clientes";
@@ -175,7 +173,6 @@ function gruposRol(items: ItemNav[]): { titulo: string; items: ItemNav[] }[] {
     { titulo: "Operación", items: items.filter((item) => RUTAS_OPERACION.has(item.to)) },
     { titulo: "Registro", items: items.filter((item) => RUTAS_REGISTRO.has(item.to)) },
     { titulo: "Campo", items: items.filter((item) => RUTAS_CAMPO.has(item.to)) },
-    { titulo: "Análisis", items: items.filter((item) => RUTAS_ANALISIS.has(item.to)) },
   ];
   const cubiertos = new Set(grupos.flatMap((g) => g.items.map((i) => i.to)));
   const resto = items.filter((item) => !cubiertos.has(item.to));

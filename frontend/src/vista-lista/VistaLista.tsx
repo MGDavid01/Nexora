@@ -4,7 +4,7 @@ import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Desplegable } from "../components/Desplegable";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useAccionesEnTopbar, useAdminTopbarSubtitulo, useEnAdminShell } from "../admin/AdminTopbar";
+import { useAccionesEnTopbar, useAdminTopbarSubtitulo } from "../admin/AdminTopbar";
 import { BarraScroll } from "../components/BarraScroll";
 import { fechaDia, horaCorta } from "../utilidades/formato";
 import { inicialesDe, tonoDeTexto, type Orden } from "./orden";
@@ -157,7 +157,7 @@ function BotonActualizar({ onActualizar }: { onActualizar: () => Promise<unknown
   );
 }
 
-export type OpcionFiltro<T extends string> = { valor: T; etiqueta: string };
+export type OpcionFiltro<T extends string> = { valor: T; etiqueta: string; grupo?: string };
 
 /** Etiqueta + select compacto, igual que «Estado» en Usuarios. */
 export function FiltroLista<T extends string>({
@@ -167,6 +167,8 @@ export function FiltroLista<T extends string>({
   opciones,
   onCambio,
   ancho = "6.75rem",
+  className,
+  menuClassName,
 }: {
   id: string;
   etiqueta: string;
@@ -174,9 +176,11 @@ export function FiltroLista<T extends string>({
   opciones: readonly OpcionFiltro<T>[];
   onCambio: (valor: T) => void;
   ancho?: string;
+  className?: string;
+  menuClassName?: string;
 }) {
   return (
-    <span className="vl-filtro">
+    <span className={cn("vl-filtro", className)}>
       <label className="vl-filtro-etiq" htmlFor={id}>
         {etiqueta}
       </label>
@@ -187,7 +191,8 @@ export function FiltroLista<T extends string>({
         value={valor}
         placeholder={etiqueta}
         onChange={(v) => onCambio(v as T)}
-        opciones={opciones.map((o) => ({ valor: o.valor, etiqueta: o.etiqueta }))}
+        listaClassName={menuClassName}
+        opciones={opciones.map((o) => ({ valor: o.valor, etiqueta: o.etiqueta, grupo: o.grupo }))}
       />
     </span>
   );
@@ -210,16 +215,16 @@ export function AvisoLista({
 
 /** Zona con scroll propio que contiene la tabla o el estado vacío. */
 export function ListaScroll({ children }: { children: ReactNode }) {
-  const enAdmin = useEnAdminShell();
-  if (enAdmin) {
-    return <BarraScroll className="vl-scroll">{children}</BarraScroll>;
-  }
-  return <div className="vl-scroll">{children}</div>;
+  return <BarraScroll className="vl-scroll">{children}</BarraScroll>;
 }
 
 /** Contenido con padding dentro de la mesa, para vistas que no son tabla (formularios, avisos). */
 export function CuerpoLista({ children }: { children: ReactNode }) {
-  return <div className="vl-cuerpo">{children}</div>;
+  return (
+    <BarraScroll className="vl-cuerpo-scroll">
+      <div className="vl-cuerpo">{children}</div>
+    </BarraScroll>
+  );
 }
 
 export type ColumnaLista<C extends string> = {

@@ -13,9 +13,12 @@ import {
   registrarInforme,
   terminarServicio,
   type ServicioDetalle as ServicioDetalleDatos,
+  etiquetaIntencion,
+  etiquetaRazon,
   type Usuario,
 } from "../../api";
 import { GaleriaFotos, SelectorFotos } from "./FotosCaso";
+import { BarraScroll } from "../../components/BarraScroll";
 import { useAdminTopbarAcciones, useAdminTopbarContexto } from "../../admin/AdminTopbar";
 import { useSesion } from "../../sesion";
 import {
@@ -171,6 +174,7 @@ export function ServicioDetalle({ servicioId, tecnicos = [], volverA }: Props) {
     <article className="ficha-servicio hub-page">
       <div className={`ficha-cuerpo${hayHerramientas ? "" : " ficha-cuerpo-sin-herramientas"}`}>
         <section className="ficha-caso" aria-labelledby="ficha-caso">
+          <BarraScroll>
           {error || mensaje || reclamacionesAbiertas.length > 0 ? (
             <div className="ficha-avisos">
               {error ? (
@@ -221,8 +225,11 @@ export function ServicioDetalle({ servicioId, tecnicos = [], volverA }: Props) {
               <strong>{dineroMxn(detalle.costo_mxn)}</strong>
             </div>
             <div className="ficha-hecho">
-              <span>Categoría</span>
-              <strong>{detalle.categoria || "—"}</strong>
+              <span>Pedido</span>
+              <strong>
+                {etiquetaIntencion(detalle.intencion)}
+                {detalle.sintoma ? ` · ${etiquetaRazon(detalle.intencion, detalle.sintoma)}` : ""}
+              </strong>
             </div>
             <div className="ficha-hecho">
               <span>Creado</span>
@@ -288,10 +295,12 @@ export function ServicioDetalle({ servicioId, tecnicos = [], volverA }: Props) {
               </div>
             </div>
           ) : null}
+          </BarraScroll>
         </section>
 
         {hayHerramientas ? (
         <aside className="ficha-avance" aria-label="Herramientas">
+          <BarraScroll>
           {asignar ? (
             <Herramienta titulo="Asignar técnico">
               <FormAsignar
@@ -338,6 +347,7 @@ export function ServicioDetalle({ servicioId, tecnicos = [], volverA }: Props) {
               <FormCancelar ocupado={ocupado} onConfirmar={() => conAccion(() => cancelarServicio(detalle.id), "Servicio cancelado.")} />
             </Herramienta>
           ) : null}
+          </BarraScroll>
         </aside>
         ) : null}
       </div>

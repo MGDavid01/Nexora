@@ -13,6 +13,7 @@ import {
   type HistorialItem,
   type ReclamacionServicio,
   type ServicioDetalle,
+  textoPedido,
   type Solicitud,
 } from "../../api";
 import { esPendienteInforme, tituloEstado } from "../../utilidades/formato";
@@ -35,7 +36,7 @@ export function TableroCliente() {
   const accionesInicio = useMemo(
     () => (
       <Button asChild size="sm">
-        <Link to="/cliente/solicitudes">Ir a solicitudes</Link>
+        <Link to="/cliente/trabajos">Ir a trabajos</Link>
       </Button>
     ),
     [],
@@ -127,8 +128,8 @@ export function TableroCliente() {
               <div className="zona-pendientes">
                 <ListaPendientes
                   titulo="Llegó una cotización"
-                  enlace="/cliente/solicitudes"
-                  enlaceTexto="Solicitudes"
+                  enlace="/cliente/trabajos?etapa=solicitud"
+                  enlaceTexto="Trabajos"
                   vacio="Cuando un proveedor cotice, te avisamos aquí y por correo."
                   cargando={cargando}
                   retraso={140}
@@ -136,21 +137,21 @@ export function TableroCliente() {
                     key: item.solicitud.id,
                     to: `/cliente/solicitudes/${item.solicitud.id}`,
                     titulo: item.solicitud.titulo,
-                    meta: item.solicitud.categoria || "Sin categoría",
+                    meta: textoPedido(item.solicitud.intencion, item.solicitud.sintoma, item.solicitud.categoria),
                     dato: item.pendientes === 1 ? "1 cotización" : `${item.pendientes} cotizaciones`,
                   }))}
                 />
 
                 <ListaPendientes
                   titulo="Calificar un servicio"
-                  enlace="/cliente/servicios"
-                  enlaceTexto="Servicios"
+                  enlace="/cliente/trabajos?etapa=servicio"
+                  enlaceTexto="Trabajos"
                   vacio="Cuando haya informe, califica aquí. El 4.5 automático no cuenta como reputación."
                   cargando={cargando}
                   retraso={180}
                   filas={porCalificar.map((item) => ({
                     key: item.id,
-                    to: `/cliente/servicios/${item.id}`,
+                    to: `/cliente/solicitudes/${item.solicitud_id}`,
                     titulo: item.titulo,
                     meta: [item.proveedor, tituloEstado(item.estado)].filter(Boolean).join(" · "),
                     dato: "Calificar",
@@ -159,14 +160,14 @@ export function TableroCliente() {
 
                 <ListaPendientes
                   titulo="Reclamaciones abiertas"
-                  enlace="/cliente/servicios"
-                  enlaceTexto="Servicios"
+                  enlace="/cliente/trabajos?etapa=servicio"
+                  enlaceTexto="Trabajos"
                   vacio="No hay reclamaciones abiertas."
                   cargando={cargando}
                   retraso={220}
                   filas={reclamaciones.map((item) => ({
                     key: item.reclamacion.id,
-                    to: `/cliente/servicios/${item.servicio.id}`,
+                    to: `/cliente/solicitudes/${item.servicio.solicitud_id}`,
                     titulo: item.servicio.titulo,
                     meta: item.reclamacion.categoria_etiqueta,
                     dato: item.reclamacion.lado === "proveedor" ? "Proveedor" : "Tuya",
@@ -179,7 +180,7 @@ export function TableroCliente() {
                   <div className="card-titulos">
                     <h2>Servicios</h2>
                   </div>
-                  <Link to="/cliente/servicios" className="card-link">
+                  <Link to="/cliente/trabajos?etapa=servicio" className="card-link">
                     Ver <LuArrowUpRight aria-hidden />
                   </Link>
                 </header>

@@ -10,6 +10,8 @@ import {
   type CotizacionTrabajo,
   type ExpedienteTrabajo,
   type UsuarioLista,
+  etiquetaIntencion,
+  etiquetaRazon,
 } from "../api";
 import { dineroMxn, esPendienteInforme, tituloEstado, tituloTipoInforme } from "../utilidades/formato";
 import {
@@ -280,6 +282,9 @@ function FichaCaso({
           <h2>{solicitud.titulo}</h2>
           <p className="ficha-crm-identidad-sub">
             {solicitud.categoria} · {etapa}
+            {solicitud.intencion ? ` · ${etiquetaIntencion(solicitud.intencion)}` : ""}
+            {solicitud.sintoma ? ` · ${etiquetaRazon(solicitud.intencion, solicitud.sintoma)}` : ""}
+            {solicitud.clasificacion_pendiente ? " · clasificación pendiente" : ""}
           </p>
         </header>
 

@@ -1,29 +1,33 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PlusIcon } from "lucide-react";
 import { cn } from "cn";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
   altaEquipo,
-  cancelarSolicitud,
   historialPropio,
   listarEquipos,
   publicarSolicitud,
   listarSolicitudes,
-  SINTOMAS_SOLICITUD,
+  INTENCIONES_SOLICITUD,
   TIPOS_EQUIPO,
+  esClasificacionPendiente,
+  etiquetaIntencion,
+  etiquetaRazon,
+  razonesDeIntencion,
   type EquipoComputo,
   type FotoCaso,
+  type HistorialItem,
   type Solicitud,
+  servicioEstaActivo,
   servicioEstaCerrado,
 } from "../../api";
 import { SelectorFotos } from "../flujo/FotosCaso";
 import { digitos, texto } from "../../validarAlta";
-import { tituloEstado } from "../../utilidades/formato";
+import { proximoPasoServicio, tituloEstado, tituloEstadoServicio } from "../../utilidades/formato";
+import { tonoEstadoServicio } from "../flujo/servicio-ui";
 import {
   AvisoLista,
   BarraLista,
-  AccionesFila,
-  BotonTexto,
   CeldaFecha,
   CeldaPrincipal,
   EstadoLista,
@@ -62,8 +66,6 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import "./cliente-lista.css";
 
-const CATEGORIAS_SUGERIDAS = ["Soporte técnico", "Redes", "Software", "Hardware", "Ciberseguridad"];
-
 const PASOS_PUBLICAR: { id: string; etiqueta: string }[] = [
   { id: "detalle", etiqueta: "Detalle" },
   { id: "equipos", etiqueta: "Equipos" },
@@ -71,27 +73,62 @@ const PASOS_PUBLICAR: { id: string; etiqueta: string }[] = [
 ];
 
 const AYUDA_PUBLICAR = [
-  "Empieza por el síntoma. Si no estás seguro, lo publicamos en soporte técnico.",
-  "Vincula equipos activos o registra uno nuevo.",
+  "Primero qué necesitas y el síntoma o encargo. Si no estás seguro, elige «No estoy seguro».",
+  "Puedes continuar sin vincular. Sirve si el trabajo es de un aparato concreto.",
   "Marca el punto en el mapa y confirma la dirección.",
 ];
 
 type ProveedorRehire = { id: string; nombre: string; equipos: string[] };
+type ErrorCampo = { campo: string; mensaje: string };
 
-type ColSolicitud = "solicitud" | "estado" | "categoria" | "creada" | "acciones";
+type EtapaCaso = "solicitud" | "servicio" | "historial";
+type ColCaso = "caso" | "etapa" | "estado" | "pedido" | "fecha";
 
-const COLUMNAS: ColumnaLista<ColSolicitud>[] = [
-  { id: "estado", etiqueta: "Estado", ancho: "13%" },
-  { id: "solicitud", etiqueta: "Solicitud", ancho: "32%" },
-  { id: "categoria", etiqueta: "Categoría", ancho: "16%", ocultaMovil: true },
-  { id: "creada", etiqueta: "Creada", ancho: "17%", alinear: "derecha", ocultaMovil: true },
-  { id: "acciones", etiqueta: "Acciones", ancho: "22%", ordenable: false },
+type CasoCliente = {
+  clave: string;
+  etapa: EtapaCaso;
+  titulo: string;
+  meta: string;
+  estado: string;
+  pedido: string;
+  fecha: string | null;
+  abrir: string;
+  solicitud: Solicitud | null;
+  servicio: HistorialItem | null;
+};
+
+const COLUMNAS: ColumnaLista<ColCaso>[] = [
+  { id: "caso", etiqueta: "Caso", ancho: "38%" },
+  { id: "etapa", etiqueta: "Etapa", ancho: "14%" },
+  { id: "estado", etiqueta: "Estado", ancho: "16%" },
+  { id: "pedido", etiqueta: "Pedido", ancho: "18%" },
+  { id: "fecha", etiqueta: "Fecha", ancho: "14%", alinear: "derecha", ocultaMovil: true },
 ];
+
+const OPCIONES_ETAPA: { valor: EtapaCaso | "todas"; etiqueta: string }[] = [
+  { valor: "todas", etiqueta: "Todas" },
+  { valor: "solicitud", etiqueta: "Solicitud" },
+  { valor: "servicio", etiqueta: "Servicio" },
+  { valor: "historial", etiqueta: "Historial" },
+];
+
+function etapaDeParam(valor: string | null): EtapaCaso | "todas" {
+  if (valor === "solicitud" || valor === "servicio" || valor === "historial") return valor;
+  return "todas";
+}
+
+function etiquetaEtapa(etapa: EtapaCaso): string {
+  if (etapa === "solicitud") return "Solicitud";
+  if (etapa === "servicio") return "Servicio";
+  return "Historial";
+}
 
 export function SolicitudesCliente() {
   const navigate = useNavigate();
   const location = useLocation();
+  const [params, setParams] = useSearchParams();
   const [solicitudes, setSolicitudes] = useState<Solicitud[]>([]);
+  const [historial, setHistorial] = useState<HistorialItem[]>([]);
   const [proveedoresCerrados, setProveedoresCerrados] = useState<ProveedorRehire[]>([]);
   const [avisoCobertura, setAvisoCobertura] = useState("");
   const rehire = (location.state ?? null) as {
@@ -103,14 +140,17 @@ export function SolicitudesCliente() {
   const [error, setError] = useState("");
   const [busqueda, setBusqueda] = useState("");
   const [filtroEstado, setFiltroEstado] = useState("todas");
-  const [filtroCategoria, setFiltroCategoria] = useState("todas");
   const [publicar, setPublicar] = useState(Boolean(rehire?.publicar));
-  const orden = useOrden<ColSolicitud>("creada", "desc", ["creada"]);
+  const [dirigida, setDirigida] = useState(rehire?.dirigida ?? "");
+  const [equiposDirigidos, setEquiposDirigidos] = useState<string[]>(rehire?.equipos ?? []);
+  const filtroEtapa = etapaDeParam(params.get("etapa"));
+  const orden = useOrden<ColCaso>("fecha", "desc", ["fecha"]);
 
   const recargar = useCallback(async () => {
     try {
       const [sol, hist] = await Promise.all([listarSolicitudes(), historialPropio()]);
       setSolicitudes(sol);
+      setHistorial(hist);
       const vistos = new Set<string>();
       const recontratacion: ProveedorRehire[] = [];
       for (const h of hist) {
@@ -134,39 +174,58 @@ export function SolicitudesCliente() {
     void recargar().finally(() => setCargando(false));
   }, [recargar]);
 
-  const opcionesEstado = useMemo(
-    () => opcionesConPresentes(solicitudes.map((s) => s.estado), filtroEstado, tituloEstado),
-    [solicitudes, filtroEstado],
-  );
-  const opcionesCategoria = useMemo(
-    () => opcionesConPresentes(solicitudes.map((s) => s.categoria), filtroCategoria),
-    [solicitudes, filtroCategoria],
-  );
+  const casos = useMemo(() => armarCasos(solicitudes, historial), [solicitudes, historial]);
 
+  const opcionesEstado = useMemo(
+    () => opcionesConPresentes(casos.map((c) => c.estado), filtroEstado, tituloEstado),
+    [casos, filtroEstado],
+  );
   const visibles = useMemo(
     () =>
       ordenarPor(
-        solicitudes.filter(
-          (s) =>
-            (filtroEstado === "todas" || s.estado === filtroEstado) &&
-            (filtroCategoria === "todas" || s.categoria === filtroCategoria) &&
-            coincideBusqueda(busqueda, s.titulo, s.descripcion, s.categoria),
+        casos.filter(
+          (c) =>
+            (filtroEtapa === "todas" || c.etapa === filtroEtapa) &&
+            (filtroEstado === "todas" || c.estado === filtroEstado) &&
+            coincideBusqueda(
+              busqueda,
+              c.titulo,
+              c.meta,
+              c.pedido,
+              c.estado,
+              tituloEstado(c.estado),
+              c.etapa === "solicitud" ? "" : tituloEstadoServicio(c.estado, c.servicio?.tecnico),
+              etiquetaEtapa(c.etapa),
+            ),
         ),
         orden,
         {
-          solicitud: (s) => s.titulo,
-          estado: (s) => s.estado,
-          categoria: (s) => s.categoria,
-          creada: (s) => marcaTiempo(s.creado_en),
-          acciones: () => null,
+          caso: (c) => c.titulo,
+          etapa: (c) => etiquetaEtapa(c.etapa),
+          estado: (c) => c.estado,
+          fecha: (c) => marcaTiempo(c.fecha),
+          pedido: (c) => c.pedido,
         },
       ),
-    [solicitudes, filtroEstado, filtroCategoria, busqueda, orden],
+    [casos, filtroEtapa, filtroEstado, busqueda, orden],
   );
+
+  function setFiltroEtapa(valor: string) {
+    const next = new URLSearchParams(params);
+    if (valor === "todas") next.delete("etapa");
+    else next.set("etapa", valor);
+    setParams(next, { replace: true });
+  }
+
+  function abrirPublicar(nuevaDirigida = "", equipos: string[] = []) {
+    setDirigida(nuevaDirigida);
+    setEquiposDirigidos(equipos);
+    setPublicar(true);
+  }
 
   const acciones = useMemo(
     () => (
-      <Button type="button" size="sm" onClick={() => setPublicar(true)}>
+      <Button type="button" size="sm" onClick={() => abrirPublicar()}>
         <PlusIcon data-icon="inline-start" />
         Publicar solicitud
       </Button>
@@ -177,23 +236,30 @@ export function SolicitudesCliente() {
   function restablecer() {
     setBusqueda("");
     setFiltroEstado("todas");
-    setFiltroCategoria("todas");
+    setFiltroEtapa("todas");
   }
 
   return (
     <>
       <VistaLista
-        titulo="Solicitudes"
-        descripcion="Publica el soporte que necesitas y elige entre las cotizaciones enviadas."
+        titulo="Trabajos"
+        descripcion="Solicitudes, servicios en curso e historial de lo ya cerrado."
         acciones={acciones}
       >
         {avisoCobertura ? <AvisoLista tono="info">{avisoCobertura}</AvisoLista> : null}
         <BarraLista
           busqueda={busqueda}
           onBusqueda={setBusqueda}
-          placeholder="Buscar título, descripción o categoría"
+          placeholder="Buscar título o colonia"
           onActualizar={recargar}
         >
+          <FiltroLista
+            id="filtro-etapa-trabajos-cliente"
+            etiqueta="Etapa"
+            valor={filtroEtapa}
+            opciones={OPCIONES_ETAPA}
+            onCambio={setFiltroEtapa}
+          />
           <FiltroLista
             id="filtro-estado-solicitudes"
             etiqueta="Estado"
@@ -201,104 +267,72 @@ export function SolicitudesCliente() {
             opciones={opcionesEstado}
             onCambio={setFiltroEstado}
           />
-          <FiltroLista
-            id="filtro-categoria-solicitudes"
-            etiqueta="Categoría"
-            valor={filtroCategoria}
-            opciones={opcionesCategoria}
-            onCambio={setFiltroCategoria}
-            ancho="9rem"
-          />
         </BarraLista>
         {error ? <AvisoLista tono="error">{error}</AvisoLista> : null}
         <ListaScroll>
           {cargando ? (
-            <EstadoLista variante="carga">Cargando solicitudes</EstadoLista>
+            <EstadoLista variante="carga">Cargando trabajos</EstadoLista>
           ) : visibles.length === 0 ? (
-            solicitudes.length === 0 ? (
+            casos.length === 0 ? (
               <EstadoLista
                 variante="vacio"
-                titulo="Aún no tienes solicitudes"
+                titulo="Aún no tienes trabajos"
                 accion={
-                  <Button type="button" size="sm" onClick={() => setPublicar(true)}>
+                  <Button type="button" size="sm" onClick={() => abrirPublicar()}>
                     <PlusIcon data-icon="inline-start" />
                     Publicar solicitud
                   </Button>
                 }
               >
-                Publica el soporte que necesitas para recibir cotizaciones.
+                Publica el soporte que necesitas. Cuando avances, el servicio y el historial quedan en esta misma lista.
               </EstadoLista>
             ) : (
               <EstadoLista variante="filtro" titulo="Nada coincide" onRestablecer={restablecer}>
                 {busqueda.trim()
-                  ? `Ninguna solicitud coincide con «${busqueda.trim()}».`
-                  : "Ninguna solicitud está en este filtro."}
+                  ? `Ningún trabajo coincide con «${busqueda.trim()}».`
+                  : "Ningún trabajo está en este filtro."}
               </EstadoLista>
             )
           ) : (
             <TablaLista columnas={COLUMNAS} orden={orden}>
-              {visibles.map((s) => {
-                const abierta = s.estado === "abierta";
-                return (
-                  <FilaLista key={s.id} onAbrir={() => navigate(`/cliente/solicitudes/${s.id}`)}>
-                    <td>
-                      <Pastilla tono={tonoEstadoSolicitud(s.estado)}>{tituloEstado(s.estado)}</Pastilla>
-                    </td>
-                    <td>
-                      <CeldaPrincipal
-                        titulo={s.titulo}
-                        meta={
-                          s.equipos && s.equipos.length > 0
-                            ? `${recortar(s.descripcion)} · ${s.equipos.map((eq) => eq.nombre).join(", ")}`
-                            : recortar(s.descripcion)
-                        }
-                      />
-                    </td>
-                    <td className="vl-col-movil-oculta">{s.categoria}</td>
-                    <td className="vl-derecha vl-col-movil-oculta"><CeldaFecha iso={s.creado_en} /></td>
-                    <td className="vl-col-acciones">
-                      {abierta ? (
-                        <AccionesFila>
-                          <BotonTexto onClick={() => navigate(`/cliente/solicitudes/${s.id}`)}>Cotizaciones</BotonTexto>
-                          <BotonTexto
-                            peligro
-                            onClick={() => {
-                              void (async () => {
-                                if (!window.confirm("¿Cancelar esta solicitud?")) return;
-                                try {
-                                  await cancelarSolicitud(s.id);
-                                  await recargar();
-                                } catch (causa) {
-                                  setError(causa instanceof Error ? causa.message : "No se pudo cancelar");
-                                }
-                              })();
-                            }}
-                          >
-                            Cancelar
-                          </BotonTexto>
-                        </AccionesFila>
-                      ) : null}
-                    </td>
-                  </FilaLista>
-                );
-              })}
+              {visibles.map((caso) => (
+                <FilaLista key={caso.clave} onAbrir={() => navigate(caso.abrir)}>
+                  <td>
+                    <CeldaPrincipal titulo={caso.titulo} meta={caso.meta} />
+                  </td>
+                  <td>
+                    <Pastilla tono={caso.etapa === "servicio" ? "acento" : caso.etapa === "historial" ? "positiva" : "neutra"}>
+                      {etiquetaEtapa(caso.etapa)}
+                    </Pastilla>
+                  </td>
+                  <td>
+                    <Pastilla tono={caso.etapa === "solicitud" ? tonoEstadoSolicitud(caso.estado) : tonoEstadoServicio(caso.estado)}>
+                      {caso.etapa === "solicitud"
+                        ? tituloEstado(caso.estado)
+                        : tituloEstadoServicio(caso.estado, caso.servicio?.tecnico)}
+                    </Pastilla>
+                  </td>
+                  <td>{caso.pedido || "—"}</td>
+                  <td className="vl-derecha vl-col-movil-oculta"><CeldaFecha iso={caso.fecha} /></td>
+                </FilaLista>
+              ))}
             </TablaLista>
           )}
         </ListaScroll>
-        {!cargando && solicitudes.length > 0 ? <PieLista>{visibles.length} en esta vista</PieLista> : null}
+        {!cargando && casos.length > 0 ? <PieLista>{visibles.length} en esta vista</PieLista> : null}
       </VistaLista>
 
       <PublicarSolicitudDialog
         abierto={publicar}
         proveedores={proveedoresCerrados}
-        inicialDirigida={rehire?.dirigida ?? ""}
-        inicialEquipos={rehire?.equipos ?? []}
+        inicialDirigida={dirigida}
+        inicialEquipos={equiposDirigidos}
         onCerrar={() => setPublicar(false)}
         onPublicada={async (salida) => {
           setPublicar(false);
           if (salida.sin_cobertura) {
             setAvisoCobertura(
-              `Se publicó, pero no hay proveedores de ${salida.categoria} dados de alta. Nexora ya lo registró; el admin ve la cobertura.`,
+              `Se publicó, pero ahora mismo no hay proveedores que atiendan ${etiquetaIntencion(salida.intencion)} · ${etiquetaRazon(salida.intencion, salida.sintoma)}. Nexora ya lo registró; el admin ve la cobertura.`,
             );
           } else {
             setAvisoCobertura("");
@@ -325,7 +359,8 @@ function PublicarSolicitudDialog({
   onCerrar: () => void;
   onPublicada: (salida: Solicitud) => Promise<void>;
 }) {
-  const [error, setError] = useState("");
+  const [errorCampo, setErrorCampo] = useState<ErrorCampo | null>(null);
+  const [errorServidor, setErrorServidor] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [paso, setPaso] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
@@ -342,13 +377,14 @@ function PublicarSolicitudDialog({
   const [marcaNueva, setMarcaNueva] = useState("");
   const [modeloNuevo, setModeloNuevo] = useState("");
   const [registrando, setRegistrando] = useState(false);
+  const [intencion, setIntencion] = useState("");
   const [sintoma, setSintoma] = useState("");
-  const [categoria, setCategoria] = useState("");
   const [fotos, setFotos] = useState<FotoCaso[]>([]);
 
   useEffect(() => {
     if (!abierto) {
-      setError("");
+      setErrorCampo(null);
+      setErrorServidor("");
       setEnviando(false);
       setPaso(0);
       setDirigida("");
@@ -364,8 +400,8 @@ function PublicarSolicitudDialog({
       setMarcaNueva("");
       setModeloNuevo("");
       setRegistrando(false);
+      setIntencion("");
       setSintoma("");
-      setCategoria("");
       setFotos([]);
       return;
     }
@@ -374,7 +410,7 @@ function PublicarSolicitudDialog({
     void listarEquipos({ soloActivos: true })
       .then(setActivos)
       .catch((causa) => {
-        setError(causa instanceof Error ? causa.message : "No se pudieron cargar los equipos");
+        setErrorServidor(causa instanceof Error ? causa.message : "No se pudieron cargar los equipos");
       });
   }, [abierto, inicialDirigida, inicialEquipos]);
 
@@ -387,14 +423,19 @@ function PublicarSolicitudDialog({
     setCp(direccion.cp.replace(/\D/g, "").slice(0, 5));
   }
 
+  function tocar(campo: string) {
+    setErrorCampo((actual) => (actual?.campo === campo ? null : actual));
+  }
+
   function onSiguiente() {
     if (!formRef.current) return;
-    const msg = errorPasoPublicar(paso, formRef.current);
-    if (msg) {
-      setError(msg);
+    const fallo = errorPasoPublicar(paso, formRef.current);
+    if (fallo) {
+      setErrorCampo(fallo);
       return;
     }
-    setError("");
+    setErrorCampo(null);
+    setErrorServidor("");
     setPaso((actual) => Math.min(actual + 1, PASOS_PUBLICAR.length - 1));
   }
 
@@ -404,17 +445,20 @@ function PublicarSolicitudDialog({
       onSiguiente();
       return;
     }
-    const msg = errorPasoPublicar(paso, evento.currentTarget);
-    if (msg) {
-      setError(msg);
+    const fallo = errorPasoPublicar(paso, evento.currentTarget);
+    if (fallo) {
+      setErrorCampo(fallo);
       return;
     }
-    setError("");
+    setErrorCampo(null);
+    setErrorServidor("");
     const fd = new FormData(evento.currentTarget);
-    const guia = SINTOMAS_SOLICITUD.find((item) => item.valor === sintoma);
-    const categoriaFinal = categoria || guia?.categoria || "";
+    if (!intencion) {
+      setErrorCampo({ campo: "intencion", mensaje: "Elige qué necesitas." });
+      return;
+    }
     if (!sintoma) {
-      setError("Elige qué te está pasando. Si no sabes, marca «No estoy seguro».");
+      setErrorCampo({ campo: "sintoma", mensaje: mensajeRazon(intencion) });
       return;
     }
     setEnviando(true);
@@ -422,9 +466,9 @@ function PublicarSolicitudDialog({
       const salida = await publicarSolicitud({
         titulo: texto(fd.get("titulo")),
         descripcion: texto(fd.get("descripcion")),
-        categoria: categoriaFinal,
+        intencion,
         sintoma,
-        clasificacion_pendiente: sintoma === "no_seguro",
+        clasificacion_pendiente: esClasificacionPendiente(intencion, sintoma),
         dirigida_a_perfil_proveedor_id: dirigida || undefined,
         equipo_ids: elegidos,
         fotos,
@@ -438,7 +482,7 @@ function PublicarSolicitudDialog({
       });
       await onPublicada(salida);
     } catch (causa) {
-      setError(causa instanceof Error ? causa.message : "No se pudo publicar");
+      setErrorServidor(causa instanceof Error ? causa.message : "No se pudo publicar");
     } finally {
       setEnviando(false);
     }
@@ -464,62 +508,91 @@ function PublicarSolicitudDialog({
           <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
             <FieldGroup>
               <SeccionPublicar visible={paso === 0}>
-              <Field>
-                <FieldLabel htmlFor="sol-titulo">Título</FieldLabel>
-                <Input id="sol-titulo" name="titulo" maxLength={120} />
+              <Field data-invalid={errorCampo?.campo === "titulo" || undefined}>
+                <LabelCampo htmlFor="sol-titulo" campo="titulo" error={errorCampo}>
+                  Título
+                </LabelCampo>
+                <Input
+                  id="sol-titulo"
+                  name="titulo"
+                  maxLength={120}
+                  aria-invalid={errorCampo?.campo === "titulo" || undefined}
+                  onChange={() => tocar("titulo")}
+                />
               </Field>
-              <Field>
-                <FieldLabel htmlFor="sol-descripcion">Descripción</FieldLabel>
-                <Textarea id="sol-descripcion" name="descripcion" rows={4} />
+              <Field data-invalid={errorCampo?.campo === "descripcion" || undefined}>
+                <LabelCampo htmlFor="sol-descripcion" campo="descripcion" error={errorCampo}>
+                  Descripción
+                </LabelCampo>
+                <Textarea
+                  id="sol-descripcion"
+                  name="descripcion"
+                  rows={4}
+                  aria-invalid={errorCampo?.campo === "descripcion" || undefined}
+                  onChange={() => tocar("descripcion")}
+                />
               </Field>
-              <FieldSet>
-                <FieldLegend>¿Qué está pasando?</FieldLegend>
+              <FieldSet data-invalid={errorCampo?.campo === "intencion" || undefined}>
+                <FieldLegend>
+                  ¿Qué necesitas?
+                  {errorCampo?.campo === "intencion" ? (
+                    <span className="font-normal"> · {errorCampo.mensaje}</span>
+                  ) : null}
+                </FieldLegend>
                 <div className="nx-sintomas">
-                  {SINTOMAS_SOLICITUD.map((item) => (
-                    <label key={item.valor} className="nx-sintoma" data-on={sintoma === item.valor ? "true" : "false"}>
+                  {INTENCIONES_SOLICITUD.map((item) => (
+                    <label key={item.valor} className="nx-sintoma" data-on={intencion === item.valor ? "true" : "false"}>
                       <input
                         type="radio"
-                        name="sintoma"
+                        name="intencion"
                         value={item.valor}
-                        checked={sintoma === item.valor}
+                        checked={intencion === item.valor}
                         onChange={() => {
-                          setSintoma(item.valor);
-                          setCategoria(item.categoria);
+                          setIntencion(item.valor);
+                          setSintoma("");
+                          tocar("intencion");
                         }}
                       />
                       <span>
                         <strong>{item.etiqueta}</strong>
-                        <span>{item.ejemplo}</span>
+                        <span>{item.texto}</span>
                       </span>
                     </label>
                   ))}
                 </div>
               </FieldSet>
-              {sintoma ? (
-                <Field>
-                  <FieldLabel htmlFor="sol-categoria">Categoría sugerida</FieldLabel>
-                  <Select
-                    value={categoria || "__vacia"}
-                    onValueChange={(v) => setCategoria(v === "__vacia" ? "" : v)}
-                    disabled={sintoma === "no_seguro"}
-                  >
-                    <SelectTrigger id="sol-categoria" className="w-full">
-                      <SelectValue placeholder="Elige o corrige" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {CATEGORIAS_SUGERIDAS.map((c) => (
-                        <SelectItem key={c} value={c}>
-                          {c}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  {sintoma === "no_seguro" ? (
-                    <p className="ayuda">Queda en Soporte técnico y el proveedor ve que la clasificación está pendiente.</p>
-                  ) : (
-                    <p className="ayuda">Puedes corregirla si el síntoma no encaja.</p>
-                  )}
-                </Field>
+              {intencion ? (
+                <FieldSet data-invalid={errorCampo?.campo === "sintoma" || undefined}>
+                  <FieldLegend>
+                    {leyendaRazon(intencion)}
+                    {errorCampo?.campo === "sintoma" ? (
+                      <span className="font-normal"> · {errorCampo.mensaje}</span>
+                    ) : null}
+                  </FieldLegend>
+                  <div className="nx-sintomas">
+                    {razonesDeIntencion(intencion).map((item) => (
+                      <label key={item.valor} className="nx-sintoma" data-on={sintoma === item.valor ? "true" : "false"}>
+                        <input
+                          type="radio"
+                          name="sintoma"
+                          value={item.valor}
+                          checked={sintoma === item.valor}
+                          onChange={() => {
+                            setSintoma(item.valor);
+                            tocar("sintoma");
+                          }}
+                        />
+                        <span>
+                          <strong>{item.etiqueta}</strong>
+                          <span>{item.ejemplo}</span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </FieldSet>
+              ) : null}
+              {sintoma && esClasificacionPendiente(intencion, sintoma) ? (
+                <p className="ayuda">Queda en Soporte técnico y el proveedor ve que la clasificación está pendiente.</p>
               ) : null}
               <SelectorFotos fotos={fotos} onCambio={setFotos} etiqueta="Fotos del problema (hasta 3)" />
               {proveedores.length > 0 ? (
@@ -545,11 +618,13 @@ function PublicarSolicitudDialog({
               <FieldSet>
                 <FieldLegend>Equipos a vincular</FieldLegend>
                 <p className="ayuda">
-                  Si hay equipos en el padrón, marca cuáles entran. Al publicar pasan a en mantenimiento.
+                  Puedes continuar sin vincular. Sirve si el trabajo es de un aparato concreto.
+                  {activos.length > 0 ? " Si marcas alguno, al publicar pasa a en mantenimiento." : ""}
                 </p>
-                {activos.length === 0 ? (
-                  <p className="ayuda">Aún no hay equipos activos. Registra uno abajo y márcalo.</p>
-                ) : (
+                {intencion === "asesoria" || intencion === "instalar" ? (
+                  <p className="ayuda">No hace falta vincular si aún no hay aparato.</p>
+                ) : null}
+                {activos.length === 0 ? null : (
                   <ul className="cl-equipos-vincular">
                     {activos.map((eq) => {
                       const marcado = elegidos.includes(eq.id);
@@ -610,7 +685,7 @@ function PublicarSolicitudDialog({
                           const nombre = nombreNuevo.trim();
                           if (!nombre) return;
                           setRegistrando(true);
-                          setError("");
+                          setErrorServidor("");
                           try {
                             const creado = await altaEquipo({
                               nombre,
@@ -626,7 +701,7 @@ function PublicarSolicitudDialog({
                             setMarcaNueva("");
                             setModeloNuevo("");
                           } catch (causa) {
-                            setError(causa instanceof Error ? causa.message : "No se pudo registrar el equipo");
+                            setErrorServidor(causa instanceof Error ? causa.message : "No se pudo registrar el equipo");
                           } finally {
                             setRegistrando(false);
                           }
@@ -652,6 +727,11 @@ function PublicarSolicitudDialog({
                   </div>
                 </Field>
               </FieldSet>
+              {errorServidor ? (
+                <Alert variant="destructive">
+                  <AlertDescription>{errorServidor}</AlertDescription>
+                </Alert>
+              ) : null}
               </SeccionPublicar>
               <SeccionPublicar visible={paso === 2}>
               <FieldSet>
@@ -664,50 +744,76 @@ function PublicarSolicitudDialog({
                     puedes ajustarla.
                   </p>
                 </Field>
-                <Field>
-                  <FieldLabel htmlFor="sol-calle">Calle y número</FieldLabel>
+                <Field data-invalid={errorCampo?.campo === "calle_numero" || undefined}>
+                  <LabelCampo htmlFor="sol-calle" campo="calle_numero" error={errorCampo}>
+                    Calle y número
+                  </LabelCampo>
                   <Input
                     id="sol-calle"
                     name="calle_numero"
                     autoComplete="off"
                     value={calle}
-                    onChange={(e) => setCalle(e.target.value)}
+                    aria-invalid={errorCampo?.campo === "calle_numero" || undefined}
+                    onChange={(e) => {
+                      setCalle(e.target.value);
+                      tocar("calle_numero");
+                    }}
                   />
                 </Field>
-                <Field>
-                  <FieldLabel htmlFor="sol-colonia">Colonia</FieldLabel>
+                <Field data-invalid={errorCampo?.campo === "colonia" || undefined}>
+                  <LabelCampo htmlFor="sol-colonia" campo="colonia" error={errorCampo}>
+                    Colonia
+                  </LabelCampo>
                   <Input
                     id="sol-colonia"
                     name="colonia"
                     autoComplete="off"
                     value={colonia}
-                    onChange={(e) => setColonia(e.target.value)}
+                    aria-invalid={errorCampo?.campo === "colonia" || undefined}
+                    onChange={(e) => {
+                      setColonia(e.target.value);
+                      tocar("colonia");
+                    }}
                   />
                 </Field>
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Field>
-                    <FieldLabel htmlFor="sol-ciudad">Ciudad</FieldLabel>
+                  <Field data-invalid={errorCampo?.campo === "ciudad" || undefined}>
+                    <LabelCampo htmlFor="sol-ciudad" campo="ciudad" error={errorCampo}>
+                      Ciudad
+                    </LabelCampo>
                     <Input
                       id="sol-ciudad"
                       name="ciudad"
                       autoComplete="off"
                       value={ciudad}
-                      onChange={(e) => setCiudad(e.target.value)}
+                      aria-invalid={errorCampo?.campo === "ciudad" || undefined}
+                      onChange={(e) => {
+                        setCiudad(e.target.value);
+                        tocar("ciudad");
+                      }}
                     />
                   </Field>
-                  <Field>
-                    <FieldLabel htmlFor="sol-estado">Estado</FieldLabel>
+                  <Field data-invalid={errorCampo?.campo === "estado" || undefined}>
+                    <LabelCampo htmlFor="sol-estado" campo="estado" error={errorCampo}>
+                      Estado
+                    </LabelCampo>
                     <Input
                       id="sol-estado"
                       name="estado"
                       autoComplete="off"
                       value={estado}
-                      onChange={(e) => setEstado(e.target.value)}
+                      aria-invalid={errorCampo?.campo === "estado" || undefined}
+                      onChange={(e) => {
+                        setEstado(e.target.value);
+                        tocar("estado");
+                      }}
                     />
                   </Field>
                 </div>
-                <Field>
-                  <FieldLabel htmlFor="sol-cp">Código postal</FieldLabel>
+                <Field data-invalid={errorCampo?.campo === "codigo_postal" || undefined}>
+                  <LabelCampo htmlFor="sol-cp" campo="codigo_postal" error={errorCampo}>
+                    Código postal
+                  </LabelCampo>
                   <Input
                     id="sol-cp"
                     name="codigo_postal"
@@ -716,21 +822,34 @@ function PublicarSolicitudDialog({
                     placeholder="22000"
                     autoComplete="off"
                     value={cp}
-                    onChange={(e) => setCp(e.target.value.replace(/\D/g, "").slice(0, 5))}
+                    aria-invalid={errorCampo?.campo === "codigo_postal" || undefined}
+                    onChange={(e) => {
+                      setCp(e.target.value.replace(/\D/g, "").slice(0, 5));
+                      tocar("codigo_postal");
+                    }}
                   />
                 </Field>
               </FieldSet>
-              </SeccionPublicar>
-              {error ? (
+              {errorServidor ? (
                 <Alert variant="destructive">
-                  <AlertDescription>{error}</AlertDescription>
+                  <AlertDescription>{errorServidor}</AlertDescription>
                 </Alert>
               ) : null}
+              </SeccionPublicar>
             </FieldGroup>
           </div>
           <DialogFooter>
             {paso > 0 ? (
-              <Button type="button" variant="ghost" onClick={() => setPaso((actual) => actual - 1)} disabled={enviando}>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setErrorCampo(null);
+                  setErrorServidor("");
+                  setPaso((actual) => actual - 1);
+                }}
+                disabled={enviando}
+              >
                 Atrás
               </Button>
             ) : (
@@ -801,21 +920,99 @@ function SeccionPublicar({ visible, children }: { visible: boolean; children: Re
   );
 }
 
-function errorPasoPublicar(paso: number, formulario: HTMLFormElement): string {
+function LabelCampo({
+  htmlFor,
+  campo,
+  error,
+  children,
+}: {
+  htmlFor?: string;
+  campo: string;
+  error: ErrorCampo | null;
+  children: ReactNode;
+}) {
+  return (
+    <FieldLabel htmlFor={htmlFor}>
+      {children}
+      {error?.campo === campo ? <span className="font-normal"> · {error.mensaje}</span> : null}
+    </FieldLabel>
+  );
+}
+
+function errorPasoPublicar(paso: number, formulario: HTMLFormElement): ErrorCampo | null {
   const fd = new FormData(formulario);
   if (paso === 0) {
-    if (!texto(fd.get("titulo"))) return "Escribe un título";
-    if (!texto(fd.get("descripcion"))) return "Escribe una descripción";
-    if (!texto(fd.get("sintoma"))) return "Elige qué te está pasando. Si no sabes, marca «No estoy seguro».";
+    if (!texto(fd.get("titulo"))) return { campo: "titulo", mensaje: "Escribe un título" };
+    if (!texto(fd.get("descripcion"))) return { campo: "descripcion", mensaje: "Escribe una descripción" };
+    const intencionElegida = texto(fd.get("intencion"));
+    if (!intencionElegida) return { campo: "intencion", mensaje: "Elige qué necesitas." };
+    if (!texto(fd.get("sintoma"))) {
+      return { campo: "sintoma", mensaje: mensajeRazon(intencionElegida) };
+    }
   }
   if (paso === 2) {
-    if (!texto(fd.get("calle_numero"))) return "Falta la calle y el número";
-    if (!texto(fd.get("colonia"))) return "Falta la colonia";
-    if (!texto(fd.get("ciudad"))) return "Falta la ciudad";
-    if (!texto(fd.get("estado"))) return "Falta el estado";
-    if (digitos(fd.get("codigo_postal")).length !== 5) return "El código postal debe tener 5 dígitos";
+    if (!texto(fd.get("calle_numero"))) return { campo: "calle_numero", mensaje: "Falta la calle y el número" };
+    if (!texto(fd.get("colonia"))) return { campo: "colonia", mensaje: "Falta la colonia" };
+    if (!texto(fd.get("ciudad"))) return { campo: "ciudad", mensaje: "Falta la ciudad" };
+    if (!texto(fd.get("estado"))) return { campo: "estado", mensaje: "Falta el estado" };
+    if (digitos(fd.get("codigo_postal")).length !== 5) {
+      return { campo: "codigo_postal", mensaje: "El código postal debe tener 5 dígitos" };
+    }
   }
-  return "";
+  return null;
+}
+
+function armarCasos(solicitudes: Solicitud[], historial: HistorialItem[]): CasoCliente[] {
+  const conServicio = new Set(historial.map((item) => item.solicitud_id));
+  const casos: CasoCliente[] = [];
+  for (const solicitud of solicitudes) {
+    if (conServicio.has(solicitud.id)) continue;
+    const equipos = (solicitud.equipos ?? []).map((eq) => eq.nombre).filter(Boolean);
+    casos.push({
+      clave: `solicitud:${solicitud.id}`,
+      etapa: "solicitud",
+      titulo: solicitud.titulo,
+      meta: [recortar(solicitud.descripcion), equipos.join(", ")].filter(Boolean).join(" · "),
+      estado: solicitud.estado,
+      pedido: textoPedido(solicitud.intencion, solicitud.sintoma, solicitud.categoria),
+      fecha: solicitud.creado_en,
+      abrir: `/cliente/solicitudes/${solicitud.id}`,
+      solicitud,
+      servicio: null,
+    });
+  }
+  for (const servicio of historial) {
+    const activo = servicioEstaActivo(servicio.estado);
+    const informe = servicio.informe?.descripcion ? recortar(servicio.informe.descripcion) : "";
+    const paso = activo ? proximoPasoServicio(servicio.estado, { tecnico: servicio.tecnico, lado: "cliente" }) : informe;
+    casos.push({
+      clave: `servicio:${servicio.servicio_id}`,
+      etapa: activo ? "servicio" : "historial",
+      titulo: servicio.titulo,
+      meta: [servicio.proveedor, paso].filter(Boolean).join(" · "),
+      estado: servicio.estado,
+      pedido: servicio.categoria ?? "",
+      fecha: activo ? servicio.creado_en : (servicio.informe?.fecha ?? servicio.creado_en),
+      abrir: `/cliente/solicitudes/${servicio.solicitud_id}`,
+      solicitud: null,
+      servicio,
+    });
+  }
+  return casos;
+}
+
+function textoPedido(
+  intencion: string | null | undefined,
+  sintoma: string | null | undefined,
+  categoriaFallback?: string,
+): string {
+  if (intencion) {
+    const parte = [etiquetaIntencion(intencion), sintoma ? etiquetaRazon(intencion, sintoma) : ""]
+      .filter(Boolean)
+      .join(" · ");
+    if (parte) return parte;
+  }
+  return categoriaFallback || "—";
 }
 
 function opcionesConPresentes(
@@ -826,6 +1023,18 @@ function opcionesConPresentes(
   const presentes = [...new Set(valores.filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
   if (actual !== "todas" && !presentes.includes(actual)) presentes.unshift(actual);
   return [{ valor: "todas", etiqueta: "Todas" }, ...presentes.map((v) => ({ valor: v, etiqueta: etiqueta(v) }))];
+}
+
+function leyendaRazon(intencion: string): string {
+  if (intencion === "instalar") return "¿Qué hay que instalar o configurar?";
+  if (intencion === "asesoria") return "¿De qué quieres asesoría?";
+  return "¿Qué está pasando?";
+}
+
+function mensajeRazon(intencion: string): string {
+  if (intencion === "instalar") return "Elige qué hay que instalar o configurar.";
+  if (intencion === "asesoria") return "Elige de qué quieres asesoría.";
+  return "Elige qué te está pasando. Si no sabes, marca «No estoy seguro».";
 }
 
 function recortar(texto: string, max = 90): string {

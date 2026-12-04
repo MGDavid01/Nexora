@@ -17,6 +17,7 @@ from app.models.entities import (
     Reclamacion,
     Servicio,
     Solicitud,
+    Ubicacion,
     Usuario,
 )
 from app.models.enums import (
@@ -41,13 +42,14 @@ from app.schemas.flujo import (
     ServicioOut,
     TecnicoIn,
 )
+from app.schemas.solicitudes import UbicacionSolicitudOut
 from app.models.enums import ModalidadServicio
 from app.services.avisos_negocio import avisar_cancelar
 from app.services.equipos import equipos_de_solicitud, liberar_de_solicitud
 from app.services.evidencias import fotos_de_informe, fotos_de_solicitud, guardar_fotos_informe
 from app.services.reclamaciones import lado_del_reclamante
 from app.services.ingresos import aplicar_cierre
-from app.services.perfiles import es_lado_administrativo, es_proveedor, exigir_cliente, puede_mover_servicio
+from app.services.perfiles import es_lado_administrativo, es_lado_campo, es_proveedor, exigir_cliente, puede_mover_servicio
 
 ACTIVOS = frozenset(
     {EstadoServicio.pendiente, EstadoServicio.en_curso, EstadoServicio.pendiente_historial}
@@ -139,6 +141,12 @@ async def _detalle_out(session: AsyncSession, servicio: Servicio, solicitud: Sol
         and inicia_antes is not None
         and datetime.now(UTC) > inicia_antes
     )
+    ubicacion = (
+        await session.exec(select(Ubicacion).where(Ubicacion.solicitud_id == solicitud.id))
+    ).first()
+    ubicacion_out = (
+        UbicacionSolicitudOut.model_validate(ubicacion, from_attributes=True) if ubicacion is not None else None
+    )
     return ServicioDetalleOut(
         **base.model_dump(),
         titulo=solicitud.titulo,
@@ -158,6 +166,11 @@ async def _detalle_out(session: AsyncSession, servicio: Servicio, solicitud: Sol
         vencido_sin_iniciar=vencido,
         equipos=equipos,
         fotos_solicitud=fotos_solicitud,
+        ubicacion=ubicacion_out,
+        estado_solicitud=solicitud.estado.value if solicitud.estado is not None else None,
+        datos_cerrados=bool(solicitud.datos_cerrados),
+        intencion=getattr(solicitud, "intencion", None) or "arreglar",
+        sintoma=getattr(solicitud, "sintoma", None),
     )
 
 
@@ -181,7 +194,10 @@ async def obtener_servicio(session: AsyncSession, usuario: Usuario, servicio_id:
     servicio, solicitud = await _cargar(session, servicio_id)
     if not _lado_cliente(usuario, solicitud) and not _lado_proveedor(usuario, servicio):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="No existe ese servicio")
-    return await _detalle_out(session, servicio, solicitud)
+    detalle = await _detalle_out(session, servicio, solicitud)
+    if es_lado_campo(usuario):
+        detalle = detalle.model_copy(update={"costo_mxn": None})
+    return detalle
 
 
 async def asignar_tecnico(

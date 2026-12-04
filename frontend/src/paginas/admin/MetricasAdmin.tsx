@@ -4,6 +4,7 @@ import {
   obtenerIngresosAdmin,
   obtenerTableroAdmin,
   type CoberturaCategoriaItem,
+  type CoberturaParItem,
   type IngresosAdmin,
   type InicioAdmin,
   type TableroAdminOut,
@@ -186,6 +187,60 @@ function PanelArea({
   );
 }
 
+function BarrasPares({ filas }: { filas: CoberturaParItem[] }) {
+  const ordenadas = [...filas].sort(
+    (a, b) => b.solicitudes_abiertas - a.solicitudes_abiertas || b.proveedores_activos - a.proveedores_activos,
+  );
+  const maxAbiertas = Math.max(...ordenadas.map((f) => f.solicitudes_abiertas), 1);
+  const maxProveedores = Math.max(...ordenadas.map((f) => f.proveedores_activos), 1);
+  return (
+    <article className="metricas-panel" aria-labelledby="metricas-pares">
+      <header className="metricas-encabezado">
+        <h3 id="metricas-pares">Por tipo de trabajo / razón</h3>
+        <span className="metricas-leyenda">
+          <i data-tono="ok" /> Proveedores <i data-tono="info" /> Abiertas
+          {ordenadas.some((f) => f.sin_cobertura) ? (
+            <>
+              {" "}
+              <i data-tono="critico" /> Sin cobertura
+            </>
+          ) : null}
+        </span>
+      </header>
+      {ordenadas.length === 0 ? (
+        <p className="metricas-vacio">Sin pares con demanda abierta.</p>
+      ) : (
+        <ul className="metricas-pozo metricas-barras">
+          {ordenadas.map((fila, i) => (
+            <li key={`${fila.intencion}:${fila.codigo}`}>
+              <div className="metricas-barra-btn metricas-barra-estatica" data-slot="metricas-barra">
+                <span className="metricas-barra-etiq">
+                  {fila.etiqueta}
+                  <em>{fila.sin_cobertura ? "Hueco de cobertura" : ""}</em>
+                </span>
+                <span className="metricas-pistas" aria-hidden>
+                  <span className="metricas-pista">
+                    <span
+                      data-tono={fila.sin_cobertura ? "critico" : TONOS[i % TONOS.length]}
+                      style={{ width: `${(fila.proveedores_activos / maxProveedores) * 100}%` }}
+                    />
+                  </span>
+                  <span className="metricas-pista metricas-pista-fina">
+                    <span data-tono="info" style={{ width: `${(fila.solicitudes_abiertas / maxAbiertas) * 100}%` }} />
+                  </span>
+                </span>
+                <span className="metricas-barra-meta">
+                  {entero.format(fila.solicitudes_abiertas)} abiertas · {entero.format(fila.proveedores_activos)} proveedores
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+}
+
 function BarrasCategoria({
   filas,
   activa,
@@ -202,7 +257,7 @@ function BarrasCategoria({
   return (
     <article className="metricas-panel" aria-labelledby="metricas-categorias">
       <header className="metricas-encabezado">
-        <h3 id="metricas-categorias">Por categoría</h3>
+        <h3 id="metricas-categorias">Por categoría (derivada)</h3>
         <span className="metricas-leyenda">
           <i data-tono="acento" /> {etiquetaPeriodo(periodo)} <i data-tono="info" /> Abiertas
         </span>
@@ -507,6 +562,7 @@ export function MetricasAdmin() {
               <header className="metricas-zona-cab">
                 <h2 id="metricas-desglose">Desglose</h2>
               </header>
+              <BarrasPares filas={tablero?.cobertura_pares ?? []} />
               <div className="metricas-rejilla metricas-rejilla-2">
                 <BarrasCategoria
                   filas={categorias}

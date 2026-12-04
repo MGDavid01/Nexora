@@ -4,7 +4,9 @@ import {
   altaUsuarioEmpresa,
   bajaUsuarioEmpresa,
   listarUsuariosEmpresa,
+  estadoConversion,
   pedirConversion,
+  type ConversionPedirEstado,
   type EmpresaUsuario,
   type Usuario,
 } from "../../api";
@@ -178,7 +180,7 @@ export function EquipoProveedor() {
         ) : visibles.length === 0 ? (
           usuarios.length === 0 ? (
             <EstadoLista variante="vacio" titulo="Aún no hay usuarios en el equipo">
-              Da de alta al personal para asignar servicios y categorías.
+              Da de alta al personal para asignar servicios.
             </EstadoLista>
           ) : (
             <EstadoLista variante="filtro" titulo="Nada coincide" onRestablecer={restablecer}>
@@ -268,33 +270,98 @@ export function EquipoProveedor() {
 function ConversionTipo({ usuario }: { usuario: Usuario }) {
   const [mensaje, setMensaje] = useState("");
   const [fallo, setFallo] = useState(false);
+  const [confirmar, setConfirmar] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [estado, setEstado] = useState<ConversionPedirEstado | null>(null);
   const hacia = usuario.tipo_cuenta === "empresa" ? "negocio" : "empresa";
-  if (usuario.tipo_cuenta !== "empresa" && usuario.tipo_cuenta !== "negocio") return null;
+  const aplica =
+    usuario.tipo_cuenta === "empresa" || usuario.tipo_cuenta === "negocio";
+
+  useEffect(() => {
+    if (!aplica) return;
+    let activo = true;
+    void (async () => {
+      try {
+        const datos = await estadoConversion();
+        if (activo) setEstado(datos);
+      } catch {
+        if (activo) setEstado(null);
+      }
+    })();
+    return () => {
+      activo = false;
+    };
+  }, [usuario.id, aplica]);
+
+  const bloqueado = estado !== null && !estado.puede_pedir;
+  const motivoBloqueo = estado?.motivo ?? "";
+
+  if (!aplica) return null;
+
+  async function enviarPedido() {
+    if (bloqueado) return;
+    setEnviando(true);
+    try {
+      await pedirConversion(hacia);
+      setFallo(false);
+      setMensaje("Pedido registrado.");
+      setConfirmar(false);
+      setEstado((prev) =>
+        prev ? { ...prev, puede_pedir: false, conversion_pendiente: true, motivo: "Ya hay un pedido de conversión pendiente." } : prev,
+      );
+    } catch (causa) {
+      setFallo(true);
+      setMensaje(causa instanceof Error ? causa.message : "No se pudo pedir");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
   return (
     <div className="pv-conversion">
       <p>
         Pide convertir el perfil a <strong>{hacia}</strong>. El administrador de plataforma autoriza o rechaza.
       </p>
+      {bloqueado && motivoBloqueo ? (
+        <AvisoLista tono="error">{motivoBloqueo}</AvisoLista>
+      ) : null}
       <Button
         type="button"
         variant="outline"
         size="sm"
-        onClick={async () => {
-          try {
-            await pedirConversion(hacia);
-            setFallo(false);
-            setMensaje("Pedido registrado.");
-          } catch (causa) {
-            setFallo(true);
-            setMensaje(causa instanceof Error ? causa.message : "No se pudo pedir");
-          }
-        }}
+        disabled={bloqueado}
+        onClick={() => setConfirmar(true)}
       >
         Pedir conversión a {hacia}
       </Button>
       {mensaje ? (
         <p className={fallo ? "pv-conversion-msg pv-conversion-error" : "pv-conversion-msg"}>{mensaje}</p>
       ) : null}
+      <Dialog
+        open={confirmar}
+        onOpenChange={(siguiente) => {
+          if (!siguiente && !enviando) setConfirmar(false);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Convertir perfil a {hacia}</DialogTitle>
+            <DialogDescription>
+              Se registrará un pedido para cambiar el tipo de cuenta de{" "}
+              <strong>{usuario.tipo_cuenta}</strong> a <strong>{hacia}</strong>. Un administrador de plataforma lo
+              autorizará o rechazará; el cambio no es inmediato.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setConfirmar(false)} disabled={enviando}>
+              Cancelar
+            </Button>
+            <Button type="button" onClick={() => void enviarPedido()} disabled={enviando || bloqueado}>
+              {enviando ? "Enviando…" : "Confirmar pedido"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

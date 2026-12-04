@@ -61,7 +61,7 @@ export function SelectorFotos({
   return (
     <Field>
       <FieldLabel>{etiqueta}</FieldLabel>
-      <p className="ayuda">JPG, PNG o WEBP. Si Cloudinary no está, se guardan en el servidor de Nexora.</p>
+      <p className="ayuda">JPG, PNG o WEBP.</p>
       {fotos.length > 0 ? (
         <ul className="nx-fotos-sel">
           {fotos.map((foto) => (

@@ -6,36 +6,32 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from app.models.entities import (
     Calificacion,
-    CategoriaServicio,
     PerfilProveedor,
-    PerfilProveedorCategoria,
     Servicio,
     Solicitud,
 )
 from app.models.enums import EstadoServicio, LadoCalificacion
+from app.services.cobertura_proveedor import (
+    categorias_del_proveedor,
+    etiqueta_intencion,
+    etiqueta_razon,
+    hay_cobertura_para_solicitud,
+    intenciones_del_proveedor,
+    pares_razon_del_proveedor,
+    proveedor_cubre_solicitud,
+    proveedores_para_solicitud,
+)
 
 
-async def categorias_del_proveedor(session: AsyncSession, perfil_proveedor_id: UUID) -> list[str]:
+async def ids_categorias_del_proveedor(session: AsyncSession, perfil_proveedor_id: UUID) -> set[UUID]:
+    from app.models.entities import CategoriaServicio, PerfilProveedorCategoria
+
     ids = {
         item.categoria_id
         for item in (await session.exec(select(PerfilProveedorCategoria))).all()
         if item.perfil_proveedor_id == perfil_proveedor_id
     }
-    nombres = [
-        item.nombre
-        for item in (await session.exec(select(CategoriaServicio))).all()
-        if item.id in ids
-    ]
-    nombres.sort(key=lambda item: item.casefold())
-    return nombres
-
-
-async def ids_categorias_del_proveedor(session: AsyncSession, perfil_proveedor_id: UUID) -> set[UUID]:
-    return {
-        item.categoria_id
-        for item in (await session.exec(select(PerfilProveedorCategoria))).all()
-        if item.perfil_proveedor_id == perfil_proveedor_id
-    }
+    return ids
 
 
 async def ficha_oferente(
@@ -46,6 +42,11 @@ async def ficha_oferente(
     solicitud: Solicitud,
 ) -> dict:
     categorias = await categorias_del_proveedor(session, perfil_proveedor_id)
+    intenciones = sorted(await intenciones_del_proveedor(session, perfil_proveedor_id))
+    pares = sorted(await pares_razon_del_proveedor(session, perfil_proveedor_id))
+    cobertura_etiquetas = [
+        f"{etiqueta_intencion(i) or i}: {etiqueta_razon(i, c) or c}" for i, c in pares
+    ]
     servicios = list((await session.exec(select(Servicio))).all())
     propios = [item for item in servicios if item.perfil_proveedor_id == perfil_proveedor_id]
     ids_propios = {item.id for item in propios}
@@ -73,6 +74,8 @@ async def ficha_oferente(
     return {
         "proveedor": perfil.nombre_comercial.strip() if perfil and perfil.nombre_comercial else "Proveedor",
         "categorias": categorias,
+        "intenciones": intenciones,
+        "cobertura_etiquetas": cobertura_etiquetas,
         "promedio_manual": promedio,
         "n_calificaciones_manuales": n,
         "servicios_cerrados_con_cliente": cerrados_con_cliente,
@@ -80,35 +83,13 @@ async def ficha_oferente(
     }
 
 
-async def hay_cobertura(session: AsyncSession, categoria_id: UUID) -> bool:
-    from app.models.entities import PerfilProveedor
-
-    activos = {
-        item.id
-        for item in (await session.exec(select(PerfilProveedor))).all()
-        if not item.bloqueado
-    }
-    for rel in (await session.exec(select(PerfilProveedorCategoria))).all():
-        if rel.categoria_id == categoria_id and rel.perfil_proveedor_id in activos:
-            return True
-    return False
+async def hay_cobertura(session: AsyncSession, solicitud: Solicitud) -> bool:
+    return await hay_cobertura_para_solicitud(session, solicitud)
 
 
-async def proveedores_de_categoria(session: AsyncSession, categoria_id: UUID) -> list[UUID]:
-    from app.models.entities import PerfilProveedor
+async def proveedores_de_categoria(session: AsyncSession, solicitud: Solicitud) -> list[UUID]:
+    return await proveedores_para_solicitud(session, solicitud)
 
-    activos = {
-        item.id
-        for item in (await session.exec(select(PerfilProveedor))).all()
-        if not item.bloqueado
-    }
-    ids: list[UUID] = []
-    vistos: set[UUID] = set()
-    for rel in (await session.exec(select(PerfilProveedorCategoria))).all():
-        if rel.categoria_id != categoria_id or rel.perfil_proveedor_id not in activos:
-            continue
-        if rel.perfil_proveedor_id in vistos:
-            continue
-        vistos.add(rel.perfil_proveedor_id)
-        ids.append(rel.perfil_proveedor_id)
-    return ids
+
+async def proveedor_cubre(session: AsyncSession, perfil_proveedor_id: UUID, solicitud: Solicitud) -> bool:
+    return await proveedor_cubre_solicitud(session, perfil_proveedor_id, solicitud)

@@ -312,10 +312,15 @@
   padding: 16px 24px 24px;
 }
 
+.vista-lista-admin .vl-cuerpo-scroll {
+  flex: 1;
+  min-height: 0;
+}
+
 .vista-lista-admin .vl-cuerpo {
   flex: 1;
   min-height: 0;
-  overflow: auto;
+  overflow: visible;
 }
 
 .vista-lista-sesion .vl-cuerpo {

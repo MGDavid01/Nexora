@@ -26,6 +26,18 @@
   --dash-pozo: var(--nx-paper);
 }
 
+.metricas-resumen-proveedor {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.65rem;
+}
+
+.metricas-alerta-perfil {
+  font-size: 0.85rem;
+  color: var(--dash-critico);
+  font-weight: 600;
+}
+
 .vista-metricas ::selection {
   background: color-mix(in srgb, var(--dash-acento) 28%, transparent);
 }
@@ -368,8 +380,17 @@
   cursor: pointer;
 }
 
+.metricas-barra-estatica {
+  cursor: default;
+  pointer-events: none;
+}
+
 .metricas-barra-btn:hover {
   background: color-mix(in srgb, var(--dash-acento) 8%, transparent);
+}
+
+.metricas-barra-estatica:hover {
+  background: transparent;
 }
 
 .metricas-barra-btn[aria-pressed="true"] {

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import {
   historialPropio,
+  etiquetaIntencion,
   mercadoProveedor,
   servicioEstaActivo,
   type HistorialItem,
@@ -13,6 +14,7 @@ import { useSesion } from "../sesion";
 import { esPendienteInforme, tituloEstado } from "../utilidades/formato";
 import { TableroCliente } from "./cliente/TableroCliente";
 import { TableroAdmin } from "./TableroAdmin";
+import { BarraScroll } from "../components/BarraScroll";
 import { BarrasInicio } from "./GraficasInicio";
 import { Button } from "@/components/ui/button";
 
@@ -37,13 +39,17 @@ function TableroRol({ lugar, nombre, fecha }: { lugar: "administrativo" | "tecni
 
   useEffect(() => {
     async function cargar() {
-      setMercado(await mercadoProveedor());
       setHistorial(await historialPropio());
+      if (lugar !== "tecnico") {
+        setMercado((await mercadoProveedor()).solicitudes);
+      } else {
+        setMercado([]);
+      }
     }
     cargar()
       .catch(() => undefined)
       .finally(() => setCargando(false));
-  }, []);
+  }, [lugar]);
 
   const servicios = historial.filter((h) => servicioEstaActivo(h.estado));
   const mercadoCount = mercado.length;
@@ -53,7 +59,7 @@ function TableroRol({ lugar, nombre, fecha }: { lugar: "administrativo" | "tecni
   const categorias = useMemo(() => {
     const mapa = new Map<string, number>();
     for (const s of mercado) {
-      const nombreCat = s.categoria || "Sin categoría";
+      const nombreCat = s.intencion ? etiquetaIntencion(s.intencion) : "Sin tipo";
       mapa.set(nombreCat, (mapa.get(nombreCat) ?? 0) + 1);
     }
     return [...mapa.entries()]
@@ -62,15 +68,22 @@ function TableroRol({ lugar, nombre, fecha }: { lugar: "administrativo" | "tecni
       .slice(0, 6);
   }, [mercado]);
 
-  const metricas: { etiqueta: string; valor: number; tono?: "alerta" }[] = [
-    { etiqueta: "Mercado visible", valor: mercadoCount },
-    { etiqueta: "Servicios activos", valor: activos },
-    { etiqueta: "En curso", valor: servicios.filter((s) => s.estado === "en_curso").length },
-    { etiqueta: "Por informe", valor: porInforme, tono: porInforme > 0 ? "alerta" : undefined },
-  ];
+  const metricas: { etiqueta: string; valor: number; tono?: "alerta" }[] =
+    lugar === "tecnico"
+      ? [
+          { etiqueta: "Trabajos activos", valor: activos },
+          { etiqueta: "En curso", valor: servicios.filter((s) => s.estado === "en_curso").length },
+          { etiqueta: "Por informe", valor: porInforme, tono: porInforme > 0 ? "alerta" : undefined },
+        ]
+      : [
+          { etiqueta: "Mercado visible", valor: mercadoCount },
+          { etiqueta: "Trabajos activos", valor: activos },
+          { etiqueta: "En curso", valor: servicios.filter((s) => s.estado === "en_curso").length },
+          { etiqueta: "Por informe", valor: porInforme, tono: porInforme > 0 ? "alerta" : undefined },
+        ];
 
-  const enlaceRapido = lugar === "tecnico" ? "/proveedor/servicios" : "/proveedor/solicitudes";
-  const etiquetaCta = lugar === "tecnico" ? "Ir a servicios" : "Ver mercado";
+  const enlaceRapido = lugar === "tecnico" ? "/proveedor/trabajos" : "/proveedor/solicitudes";
+  const etiquetaCta = lugar === "tecnico" ? "Ir a trabajos" : "Ver mercado";
   const colaMercado = mercado.slice(0, 6);
   const colaInforme = historial.filter((h) => esPendienteInforme(h.estado)).slice(0, 6);
 
@@ -86,13 +99,14 @@ function TableroRol({ lugar, nombre, fecha }: { lugar: "administrativo" | "tecni
   useAdminTopbarTitulo(tituloTopbar);
   useAdminTopbarSubtitulo(
     lugar === "tecnico"
-      ? "Cierra informes y sigue los servicios asignados."
-      : "Prioriza el mercado y los servicios que esperan cotización o informe.",
+      ? "Cierra informes y sigue los trabajos que te asignaron."
+      : "Prioriza el mercado y los trabajos que esperan cotización o informe.",
   );
   useAdminTopbarAcciones(accionesTopbar);
 
   return (
     <section className="hub-page tablero">
+      <BarraScroll>
       <div className="metricas">
         {metricas.map((m) => (
           <article key={m.etiqueta} className="metrica" data-tono={m.tono}>
@@ -104,19 +118,19 @@ function TableroRol({ lugar, nombre, fecha }: { lugar: "administrativo" | "tecni
       <div className="tablero-cuerpo">
         <div className="tablero-columna-principal">
           <ColaOperativa
-            titulo={lugar === "tecnico" ? "Servicios a la mano" : "Mercado para cotizar"}
+            titulo={lugar === "tecnico" ? "Trabajos a la mano" : "Mercado para cotizar"}
             enlace={enlaceRapido}
             enlaceTexto={etiquetaCta}
             vacio={
               lugar === "tecnico"
-                ? "No hay servicios que requieran tu acción ahora."
-                : "No hay solicitudes abiertas en el mercado para tu perfil."
+                ? "No hay trabajos que requieran tu acción ahora."
+                : "No hay solicitudes abiertas en el mercado."
             }
             filas={
               lugar === "tecnico"
                 ? servicios.slice(0, 6).map((h) => ({
                     key: h.servicio_id,
-                    to: `/proveedor/servicios/${h.servicio_id}`,
+                    to: `/proveedor/trabajos/solicitudes/${h.solicitud_id}`,
                     titulo: h.titulo,
                     meta: [h.cliente, tituloEstado(h.estado)].filter(Boolean).join(" · "),
                   }))
@@ -124,32 +138,40 @@ function TableroRol({ lugar, nombre, fecha }: { lugar: "administrativo" | "tecni
                     key: s.id,
                     to: "/proveedor/solicitudes",
                     titulo: s.titulo,
-                    meta: [s.categoria, s.ubicacion?.colonia].filter(Boolean).join(" · "),
+                    meta: [
+                      s.intencion ? etiquetaIntencion(s.intencion) : "",
+                      s.ubicacion?.colonia,
+                    ]
+                      .filter(Boolean)
+                      .join(" · "),
                   }))
             }
           />
           <ColaOperativa
             titulo="Pendiente de informe"
-            enlace="/proveedor/servicios"
-            enlaceTexto="Servicios"
-            vacio="Ningún servicio espera informe."
+            enlace="/proveedor/trabajos"
+            enlaceTexto="Trabajos"
+            vacio="Ningún trabajo espera informe."
             filas={colaInforme.map((h) => ({
               key: h.servicio_id,
-              to: `/proveedor/servicios/${h.servicio_id}`,
+              to: `/proveedor/trabajos/solicitudes/${h.solicitud_id}`,
               titulo: h.titulo,
               meta: tituloEstado(h.estado),
             }))}
           />
         </div>
-        <aside className="tablero-lateral">
-          <BarrasInicio
-            titulo="Demanda del mercado"
-            descripcion="Solicitudes abiertas por categoría"
-            datos={categorias}
-            vacio="No hay solicitudes abiertas en el mercado."
-          />
-        </aside>
+        {lugar !== "tecnico" ? (
+          <aside className="tablero-lateral">
+            <BarrasInicio
+              titulo="Demanda del mercado"
+              descripcion="Solicitudes abiertas por tipo de trabajo"
+              datos={categorias}
+              vacio="No hay solicitudes abiertas en el mercado."
+            />
+          </aside>
+        ) : null}
       </div>
+      </BarraScroll>
     </section>
   );
 }

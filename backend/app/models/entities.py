@@ -166,6 +166,21 @@ class PerfilProveedorCategoria(SQLModel, table=True):
     categoria_id: uuid.UUID = Field(foreign_key="categoria_servicio.id", primary_key=True)
 
 
+class PerfilProveedorIntencion(SQLModel, table=True):
+    __tablename__ = "perfil_proveedor_intencion"
+
+    perfil_proveedor_id: uuid.UUID = Field(foreign_key="perfil_proveedor.id", primary_key=True)
+    intencion: str = Field(primary_key=True)
+
+
+class PerfilProveedorRazon(SQLModel, table=True):
+    __tablename__ = "perfil_proveedor_razon"
+
+    perfil_proveedor_id: uuid.UUID = Field(foreign_key="perfil_proveedor.id", primary_key=True)
+    intencion: str = Field(primary_key=True)
+    razon: str = Field(primary_key=True)
+
+
 class EquipoComputo(SQLModel, table=True):
     __tablename__ = "equipo_computo"
 
@@ -199,6 +214,7 @@ class Solicitud(SQLModel, table=True):
     estado: EstadoSolicitud = EstadoSolicitud.abierta
     datos_cerrados: bool = False
     clasificacion_pendiente: bool = False
+    intencion: str = "arreglar"
     sintoma: str | None = None
     creado_en: datetime | None = Field(
         default=None,

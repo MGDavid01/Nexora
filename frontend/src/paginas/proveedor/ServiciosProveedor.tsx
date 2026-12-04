@@ -1,8 +1,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   historialPropio,
-  listarUsuariosEmpresa,
   porCotizarProveedor,
   type HistorialItem,
   type Solicitud,
@@ -15,7 +14,6 @@ import {
   proximoPasoServicio,
   tituloEstado,
 } from "../../utilidades/formato";
-import { ServicioDetalle } from "../flujo/ServicioDetalle";
 import { recortar, tonoEstadoServicio } from "../flujo/servicio-ui";
 import {
   AccionesFila,
@@ -37,6 +35,8 @@ import {
 } from "../../vista-lista/VistaLista";
 import { coincideBusqueda, marcaTiempo, ordenarPor, useOrden } from "../../vista-lista/orden";
 import { DialogCotizar } from "./DialogCotizar";
+import { lugarDe } from "../../herramientas";
+import { RedirigirServicioACasoProveedor } from "../cliente/DetalleSolicitudCliente";
 
 type ColServicio = "servicio" | "estado" | "costo" | "creado";
 
@@ -47,6 +47,12 @@ const COLUMNAS: ColumnaLista<ColServicio>[] = [
   { id: "servicio", etiqueta: "Servicio", ancho: "40%" },
   { id: "costo", etiqueta: "Costo", ancho: "18%", alinear: "derecha", ocultaMovil: true },
   { id: "creado", etiqueta: "Creado", ancho: "24%", alinear: "derecha", ocultaMovil: true },
+];
+
+const COLUMNAS_CAMPO: ColumnaLista<ColServicio>[] = [
+  { id: "estado", etiqueta: "Estado", ancho: "22%" },
+  { id: "servicio", etiqueta: "Trabajo", ancho: "50%" },
+  { id: "creado", etiqueta: "Creado", ancho: "28%", alinear: "derecha", ocultaMovil: true },
 ];
 
 const COLUMNAS_CON_ACCION: ColumnaLista<ColServicioAccion>[] = [
@@ -77,39 +83,30 @@ export function ServiciosProveedor() {
   const location = useLocation();
   const [items, setItems] = useState<HistorialItem[]>([]);
   const [pendientes, setPendientes] = useState<Solicitud[]>([]);
-  const [tecnicos, setTecnicos] = useState<{ id: string; nombre: string }[]>([]);
   const [error, setError] = useState("");
   const [aviso, setAviso] = useState("");
   const [cargando, setCargando] = useState(true);
   const [cotizar, setCotizar] = useState<Solicitud | null>(null);
 
+  const esTecnico = usuario ? lugarDe(usuario) === "tecnico" : false;
+
   const recargar = useCallback(async () => {
     try {
-      const [lista, porCotizar] = await Promise.all([historialPropio(), porCotizarProveedor()]);
-      setItems(lista.filter((i) => servicioEstaActivo(i.estado)));
-      setPendientes(porCotizar);
+      setItems(await historialPropio());
+      if (esTecnico) {
+        setPendientes([]);
+      } else {
+        setPendientes(await porCotizarProveedor());
+      }
       setError("");
     } catch (causa) {
       setError(causa instanceof Error ? causa.message : "No se pudo cargar");
     }
-  }, []);
+  }, [esTecnico]);
 
   useEffect(() => {
     void recargar().finally(() => setCargando(false));
   }, [recargar]);
-
-  useEffect(() => {
-    if (usuario?.tipo_cuenta !== "empresa") return;
-    listarUsuariosEmpresa()
-      .then((usuarios) =>
-        setTecnicos(
-          usuarios.filter((u) => u.funcion === "tecnico" && !u.baja_procesada).map((u) => ({ id: u.id, nombre: u.nombre })),
-        ),
-      )
-      .catch(() => {
-        /* sin lista de técnicos */
-      });
-  }, [usuario?.tipo_cuenta]);
 
   useEffect(() => {
     const cotizarId = (location.state as { cotizarId?: string } | null)?.cotizarId;
@@ -118,19 +115,23 @@ export function ServiciosProveedor() {
       (s) => s.id === cotizarId && s.participacion_estado !== "cotizada",
     );
     if (destino) setCotizar(destino);
-    navigate("/proveedor/servicios", { replace: true, state: {} });
+    navigate("/proveedor/trabajos", { replace: true, state: {} });
   }, [location.state, pendientes, navigate]);
 
   if (servicioId) {
-    return <ServicioDetalle servicioId={servicioId} tecnicos={tecnicos} volverA="/proveedor/servicios" />;
+    return <RedirigirServicioACasoProveedor />;
   }
 
   return (
     <>
       <TablaServicios
-        titulo="Servicios"
-        descripcion="Cotiza lo aceptado y sigue el trabajo en curso."
-        idFiltro="filtro-estado-servicios"
+        titulo="Trabajos"
+        descripcion={
+          esTecnico
+            ? "Trabajos asignados a ti, con el historial al final. Abre uno para ver el expediente y avanzar en campo."
+            : "Cotiza lo aceptado, sigue el trabajo en curso y consulta el historial al final."
+        }
+        idFiltro="filtro-estado-trabajos"
         items={items}
         pendientes={pendientes}
         cargando={cargando}
@@ -138,13 +139,19 @@ export function ServiciosProveedor() {
         aviso={aviso}
         onActualizar={recargar}
         vacio={
-          <>
-            Sin servicios activos ni cotizaciones en curso.{" "}
-            <Link to="/proveedor/solicitudes">Ver mercado</Link>
-          </>
+          esTecnico ? (
+            "Sin trabajos asignados ni historial."
+          ) : (
+            <>
+              Sin cotizaciones, servicios ni historial.{" "}
+              <Link to="/proveedor/solicitudes">Ver mercado</Link>
+            </>
+          )
         }
-        onAbrir={(item) => navigate(`/proveedor/servicios/${item.servicio_id}`)}
+        onAbrir={(item) => navigate(`/proveedor/trabajos/solicitudes/${item.solicitud_id}`)}
+        onAbrirSolicitud={(s) => navigate(`/proveedor/trabajos/solicitudes/${s.id}`)}
         onCotizar={setCotizar}
+        ocultarCosto={esTecnico}
       />
       {cotizar ? (
         <DialogCotizar
@@ -161,45 +168,9 @@ export function ServiciosProveedor() {
   );
 }
 
-export function HistorialProveedor() {
+export function RedirigirHistorialATrabajo() {
   const { servicioId } = useParams();
-  const navigate = useNavigate();
-  const [items, setItems] = useState<HistorialItem[]>([]);
-  const [error, setError] = useState("");
-  const [cargando, setCargando] = useState(true);
-
-  const recargar = useCallback(async () => {
-    try {
-      const lista = await historialPropio();
-      setItems(lista.filter((i) => !servicioEstaActivo(i.estado)));
-      setError("");
-    } catch (causa) {
-      setError(causa instanceof Error ? causa.message : "No se pudo cargar");
-    }
-  }, []);
-
-  useEffect(() => {
-    void recargar().finally(() => setCargando(false));
-  }, [recargar]);
-
-  if (servicioId) {
-    return <ServicioDetalle servicioId={servicioId} volverA="/proveedor/historial" />;
-  }
-
-  return (
-    <TablaServicios
-      titulo="Historial"
-      descripcion="Servicios que tu perfil ya dio. Abre uno para ver el informe."
-      idFiltro="filtro-estado-historial"
-      items={items}
-      cargando={cargando}
-      error={error}
-      onActualizar={recargar}
-      vacio="Sin servicios en el historial."
-      onAbrir={(item) => navigate(`/proveedor/historial/${item.servicio_id}`)}
-      metaDe={(item) => item.informe?.descripcion}
-    />
-  );
+  return <Navigate to={servicioId ? `/proveedor/trabajos/${servicioId}` : "/proveedor/trabajos"} replace />;
 }
 
 function TablaServicios({
@@ -214,8 +185,9 @@ function TablaServicios({
   onActualizar,
   vacio,
   onAbrir,
+  onAbrirSolicitud,
   onCotizar,
-  metaDe,
+  ocultarCosto = false,
 }: {
   titulo: string;
   descripcion: string;
@@ -228,12 +200,17 @@ function TablaServicios({
   onActualizar: () => Promise<unknown>;
   vacio: ReactNode;
   onAbrir?: (item: HistorialItem) => void;
+  onAbrirSolicitud?: (solicitud: Solicitud) => void;
   onCotizar?: (solicitud: Solicitud) => void;
-  metaDe?: (item: HistorialItem) => string | null | undefined;
+  ocultarCosto?: boolean;
 }) {
   const [busqueda, setBusqueda] = useState("");
   const [estado, setEstado] = useState("todos");
-  const orden = useOrden<ColServicioAccion>("creado", "desc", ["creado", "costo"]);
+  const orden = useOrden<ColServicioAccion>(
+    "creado",
+    "desc",
+    ocultarCosto ? ["creado"] : ["creado", "costo"],
+  );
 
   const filas = useMemo<FilaServicio[]>(
     () => [
@@ -252,16 +229,20 @@ function TablaServicios({
         estado: i.estado,
         costo_mxn: i.costo_mxn,
         creado_en: i.creado_en,
-        meta: metaActivo(i, metaDe?.(i)),
+        meta: metaActivo(i),
         cliente: i.cliente,
         tecnico: i.tecnico,
         historial: i,
       })),
     ],
-    [pendientes, items, metaDe],
+    [pendientes, items],
   );
   const conAccion = Boolean(onCotizar) && filas.some((i) => i.estado === "por_cotizar");
-  const columnas = conAccion ? COLUMNAS_CON_ACCION : COLUMNAS;
+  const columnas = ocultarCosto
+    ? COLUMNAS_CAMPO
+    : conAccion
+      ? COLUMNAS_CON_ACCION
+      : COLUMNAS;
 
   const estados = useMemo(
     () => [
@@ -278,7 +259,15 @@ function TablaServicios({
       filas.filter(
         (i) =>
           (estado === "todos" || i.estado === estado) &&
-          coincideBusqueda(busqueda, i.titulo, i.estado, tituloEstado(i.estado), i.costo_mxn, i.meta, i.cliente),
+          coincideBusqueda(
+            busqueda,
+            i.titulo,
+            i.estado,
+            tituloEstado(i.estado),
+            ...(ocultarCosto ? [] : [i.costo_mxn]),
+            i.meta,
+            i.cliente,
+          ),
       ),
       orden,
       {
@@ -290,7 +279,7 @@ function TablaServicios({
       },
     );
     return agruparFilas(filtradas);
-  }, [filas, estado, busqueda, orden]);
+  }, [filas, estado, busqueda, orden, ocultarCosto]);
 
   function restablecer() {
     setBusqueda("");
@@ -337,8 +326,8 @@ function TablaServicios({
                 {i.grupo ? <FilaGrupo columnas={columnas.length}>{i.grupo}</FilaGrupo> : null}
                 <FilaLista
                   onAbrir={
-                    i.solicitud && onCotizar && i.estado === "por_cotizar"
-                      ? () => onCotizar(i.solicitud!)
+                    i.solicitud && onAbrirSolicitud
+                      ? () => onAbrirSolicitud(i.solicitud!)
                       : i.historial && onAbrir
                         ? () => onAbrir(i.historial!)
                         : undefined
@@ -354,7 +343,9 @@ function TablaServicios({
                       avatar={i.cliente ? { nombre: i.cliente } : undefined}
                     />
                   </td>
-                  <td className="vl-derecha vl-col-movil-oculta">{dineroMxn(i.costo_mxn)}</td>
+                  {ocultarCosto ? null : (
+                    <td className="vl-derecha vl-col-movil-oculta">{dineroMxn(i.costo_mxn)}</td>
+                  )}
                   <td className="vl-derecha vl-col-movil-oculta"><CeldaFecha iso={i.creado_en} /></td>
                   {conAccion ? (
                     <td className="vl-col-acciones">
@@ -381,25 +372,34 @@ function metaPendiente(s: Solicitud): string {
   return `Cotizar · ${plazoRestante(s.aceptada_en)}`;
 }
 
-function metaActivo(item: HistorialItem, extra?: string | null): string {
+function metaActivo(item: HistorialItem): string {
+  if (!servicioEstaActivo(item.estado)) {
+    return [item.cliente, item.informe?.descripcion ? recortar(item.informe.descripcion) : undefined]
+      .filter(Boolean)
+      .join(" · ");
+  }
   const paso = proximoPasoServicio(item.estado, { tecnico: item.tecnico, lado: "proveedor" });
-  const informe = extra ? recortar(extra) : undefined;
-  return [item.cliente, paso, informe].filter(Boolean).join(" · ");
+  return [item.cliente, paso].filter(Boolean).join(" · ");
 }
 
-function grupoDe(estado: string): string {
+const ORDEN_GRUPOS = ["Por cotizar", "En espera del cliente", "En curso", "Historial"] as const;
+
+function grupoDe(estado: string): (typeof ORDEN_GRUPOS)[number] {
   if (estado === "por_cotizar") return "Por cotizar";
   if (estado === "cotizada") return "En espera del cliente";
+  if (!servicioEstaActivo(estado)) return "Historial";
   return "En curso";
 }
 
 function agruparFilas(filas: FilaServicio[]): (FilaServicio & { grupo?: string })[] {
-  const hayCotizar = filas.some((i) => i.estado === "por_cotizar" || i.estado === "cotizada");
-  if (!hayCotizar) return filas;
-  const porCotizar = filas.filter((i) => i.estado === "por_cotizar");
-  const cotizadas = filas.filter((i) => i.estado === "cotizada");
-  const resto = filas.filter((i) => i.estado !== "por_cotizar" && i.estado !== "cotizada");
-  const ordenadas = [...porCotizar, ...cotizadas, ...resto];
+  const porGrupo = new Map<(typeof ORDEN_GRUPOS)[number], FilaServicio[]>();
+  for (const fila of filas) {
+    const grupo = grupoDe(fila.estado);
+    const lista = porGrupo.get(grupo) ?? [];
+    lista.push(fila);
+    porGrupo.set(grupo, lista);
+  }
+  const ordenadas = ORDEN_GRUPOS.flatMap((grupo) => porGrupo.get(grupo) ?? []);
   let grupoActual = "";
   return ordenadas.map((fila) => {
     const grupo = grupoDe(fila.estado);

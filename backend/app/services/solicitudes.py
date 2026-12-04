@@ -17,8 +17,8 @@ from app.models.entities import (
 from app.models.enums import EstadoCotizacion, EstadoParticipacion, EstadoServicio, EstadoSolicitud, TipoCuenta
 from app.schemas.auth import UbicacionIn
 from app.schemas.equipos import EquipoOut
+from app.services.cobertura_proveedor import intenciones_del_proveedor, pares_razon_del_proveedor
 from app.schemas.solicitudes import (
-    AmbitoMercado,
     MercadoSolicitudOut,
     ParticipacionOut,
     SolicitudCrearIn,
@@ -26,8 +26,8 @@ from app.schemas.solicitudes import (
     UbicacionSolicitudOut,
 )
 from app.services.avisos_negocio import avisar_denegar, avisar_solicitud_nueva
-from app.services.clasificacion import CATEGORIA_PARAGUAS, categoria_por_sintoma, es_clasificacion_pendiente
-from app.services.confianza import hay_cobertura, ids_categorias_del_proveedor, proveedores_de_categoria
+from app.services.clasificacion import CATEGORIA_PARAGUAS, categoria_sugerida, es_clasificacion_pendiente
+from app.services.confianza import hay_cobertura, proveedor_cubre, proveedores_de_categoria
 from app.services.equipos import (
     equipos_de_solicitud,
     liberar_de_solicitud,
@@ -49,26 +49,27 @@ async def _categoria_por_nombre(session: AsyncSession, nombre: str) -> Categoria
 
 
 async def _categoria(session: AsyncSession, datos: SolicitudCrearIn) -> CategoriaServicio:
-    pendiente = es_clasificacion_pendiente(datos.sintoma, datos.clasificacion_pendiente)
-    if pendiente:
-        categoria = await _categoria_por_nombre(session, CATEGORIA_PARAGUAS)
-        if categoria is None:
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail="La categoría no existe",
-            )
-        return categoria
-    sugerida = categoria_por_sintoma(datos.sintoma)
-    if sugerida and datos.categoria_id is None and not (datos.categoria and datos.categoria.strip()):
-        categoria = await _categoria_por_nombre(session, sugerida)
-        if categoria is not None:
-            return categoria
-    categoria = await session.get(CategoriaServicio, datos.categoria_id) if datos.categoria_id else None
-    if categoria is None and datos.categoria:
-        categoria = await _categoria_por_nombre(session, datos.categoria)
-    if categoria is None:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail="La categoría no existe")
-    return categoria
+    pendiente = es_clasificacion_pendiente(datos.sintoma, datos.clasificacion_pendiente, datos.intencion)
+    nombre = (
+        CATEGORIA_PARAGUAS
+        if pendiente
+        else (categoria_sugerida(datos.intencion, datos.sintoma) or CATEGORIA_PARAGUAS)
+    )
+    if datos.categoria_id is not None:
+        fila = await session.get(CategoriaServicio, datos.categoria_id)
+        if fila is not None:
+            return fila
+    if datos.categoria and datos.categoria.strip():
+        fila = await _categoria_por_nombre(session, datos.categoria.strip())
+        if fila is not None:
+            return fila
+    fila = await _categoria_por_nombre(session, nombre)
+    if fila is None:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="La categoría derivada no existe",
+        )
+    return fila
 
 
 def _ubicacion(datos: UbicacionIn, solicitud_id: UUID) -> Ubicacion:
@@ -107,7 +108,7 @@ async def publicar(session: AsyncSession, usuario: Usuario, datos: SolicitudCrea
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="Ese proveedor no está en el historial de este cliente",
             )
-    pendiente = es_clasificacion_pendiente(datos.sintoma, datos.clasificacion_pendiente)
+    pendiente = es_clasificacion_pendiente(datos.sintoma, datos.clasificacion_pendiente, datos.intencion)
     solicitud = Solicitud(
         perfil_cliente_id=perfil_cliente_id,
         categoria_id=categoria.id,
@@ -117,7 +118,8 @@ async def publicar(session: AsyncSession, usuario: Usuario, datos: SolicitudCrea
         estado=EstadoSolicitud.abierta,
         datos_cerrados=False,
         clasificacion_pendiente=pendiente,
-        sintoma=datos.sintoma.value if datos.sintoma else None,
+        intencion=datos.intencion.value,
+        sintoma=datos.sintoma,
     )
     session.add(solicitud)
     await session.flush()
@@ -127,7 +129,7 @@ async def publicar(session: AsyncSession, usuario: Usuario, datos: SolicitudCrea
     await session.flush()
     equipos = await vincular_a_solicitud(session, perfil_cliente_id, solicitud.id, datos.equipo_ids)
     fotos = await guardar_fotos_solicitud(session, solicitud, datos.fotos)
-    cobertura = await hay_cobertura(session, categoria.id)
+    cobertura = await hay_cobertura(session, solicitud)
     await registrar_reporte(
         session,
         accion=f"solicitud:{solicitud.id}",
@@ -139,8 +141,7 @@ async def publicar(session: AsyncSession, usuario: Usuario, datos: SolicitudCrea
         await avisar_solicitud_nueva(
             session,
             solicitud,
-            categoria=categoria.nombre,
-            perfiles=await proveedores_de_categoria(session, categoria.id),
+            perfiles=await proveedores_de_categoria(session, solicitud),
         )
     return _salida(
         solicitud,
@@ -215,9 +216,47 @@ async def cancelar(session: AsyncSession, usuario: Usuario, solicitud_id: UUID) 
     )
 
 
+PERFIL_FILTRO = "__perfil__"
+
+
+async def _resolver_filtro_intenciones(
+    session: AsyncSession,
+    perfil_proveedor_id: UUID,
+    intenciones: list[str] | None,
+) -> tuple[set[str] | None, str | None]:
+    if not intenciones:
+        return None, None
+    if PERFIL_FILTRO in intenciones:
+        del_perfil = await intenciones_del_proveedor(session, perfil_proveedor_id)
+        if not del_perfil:
+            return None, "Tu perfil no tiene tipos de trabajo; mostramos todas las intenciones."
+        return del_perfil, None
+    return set(intenciones), None
+
+
+async def _resolver_filtro_sintomas(
+    session: AsyncSession,
+    perfil_proveedor_id: UUID,
+    sintomas: list[str] | None,
+) -> tuple[set[str] | None, str | None]:
+    if not sintomas:
+        return None, None
+    if PERFIL_FILTRO in sintomas:
+        pares = await pares_razon_del_proveedor(session, perfil_proveedor_id)
+        del_perfil = {codigo for _, codigo in pares}
+        if not del_perfil:
+            return None, "Tu perfil no tiene síntomas ni encargos; mostramos todas las razones."
+        return del_perfil, None
+    return set(sintomas), None
+
+
 async def mercado(
-    session: AsyncSession, usuario: Usuario, ambito: AmbitoMercado = "cobertura"
-) -> list[MercadoSolicitudOut]:
+    session: AsyncSession,
+    usuario: Usuario,
+    *,
+    intenciones: list[str] | None = None,
+    sintomas: list[str] | None = None,
+) -> tuple[list[MercadoSolicitudOut], list[str]]:
     await vencer_aceptadas(session)
     perfil_proveedor_id = _exigir_proveedor(usuario)
     solicitudes = list((await session.exec(select(Solicitud))).all())
@@ -230,7 +269,9 @@ async def mercado(
     participaciones = list((await session.exec(select(Participacion))).all())
     equipos = await mapa_equipos_por_solicitud(session)
     fotos = await mapa_fotos_solicitud(session)
-    cubiertas = await ids_categorias_del_proveedor(session, perfil_proveedor_id)
+    filtro_intenciones, aviso_int = await _resolver_filtro_intenciones(session, perfil_proveedor_id, intenciones)
+    filtro_sintomas, aviso_sym = await _resolver_filtro_sintomas(session, perfil_proveedor_id, sintomas)
+    avisos = [item for item in (aviso_int, aviso_sym) if item]
     propias = {
         item.solicitud_id
         for item in participaciones
@@ -264,12 +305,13 @@ async def mercado(
         ubicacion = ubicaciones.get(solicitud.id)
         if categoria is None or ubicacion is None:
             continue
+        if filtro_intenciones is not None and solicitud.intencion not in filtro_intenciones:
+            continue
+        codigo = (solicitud.sintoma or "").strip()
+        if filtro_sintomas is not None and (not codigo or codigo not in filtro_sintomas):
+            continue
         dirigida_aqui = solicitud.dirigida_a_perfil_proveedor_id == perfil_proveedor_id
-        cubre = solicitud.categoria_id in cubiertas or dirigida_aqui
-        if ambito == "cobertura" and not cubre:
-            continue
-        if ambito == "otras" and cubre:
-            continue
+        cubre = await proveedor_cubre(session, perfil_proveedor_id, solicitud) or dirigida_aqui
         resultado.append(
             MercadoSolicitudOut(
                 **_salida(
@@ -279,11 +321,11 @@ async def mercado(
                     equipos.get(solicitud.id, []),
                     fotos=fotos.get(solicitud.id, []),
                 ).model_dump(),
-                cubre_categoria=cubre,
+                cubre=cubre,
             )
         )
     resultado.sort(key=lambda item: (item.creado_en is not None, str(item.creado_en or ""), str(item.id)), reverse=True)
-    return resultado
+    return resultado, avisos
 
 
 async def por_cotizar(session: AsyncSession, usuario: Usuario) -> list[MercadoSolicitudOut]:
@@ -304,7 +346,6 @@ async def por_cotizar(session: AsyncSession, usuario: Usuario) -> list[MercadoSo
     }
     equipos = await mapa_equipos_por_solicitud(session)
     fotos = await mapa_fotos_solicitud(session)
-    cubiertas = await ids_categorias_del_proveedor(session, perfil_proveedor_id)
     resultado: list[MercadoSolicitudOut] = []
     for participacion in (await session.exec(select(Participacion))).all():
         if participacion.perfil_proveedor_id != perfil_proveedor_id:
@@ -338,7 +379,7 @@ async def por_cotizar(session: AsyncSession, usuario: Usuario) -> list[MercadoSo
                 participacion_estado=participacion.estado,
                 aceptada_en=participacion.aceptada_en,
                 costo_mxn=costo,
-                cubre_categoria=solicitud.categoria_id in cubiertas
+                cubre=await proveedor_cubre(session, perfil_proveedor_id, solicitud)
                 or solicitud.dirigida_a_perfil_proveedor_id == perfil_proveedor_id,
             )
         )
@@ -426,6 +467,7 @@ def _salida(
         ubicacion=UbicacionSolicitudOut.model_validate(ubicacion, from_attributes=True),
         equipos=equipos or [],
         clasificacion_pendiente=bool(getattr(solicitud, "clasificacion_pendiente", False)),
+        intencion=getattr(solicitud, "intencion", None) or "arreglar",
         sintoma=getattr(solicitud, "sintoma", None),
         fotos=fotos or [],
         sin_cobertura=sin_cobertura,

@@ -459,19 +459,27 @@
   flex: 1;
   min-width: 0;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
+}
+
+.hub-scroll .barra-scroll-vista {
   padding: 16px 24px 24px;
 }
 
-.hub-scroll.hub-tabla {
+.hub-scroll.hub-tabla .barra-scroll-vista {
   padding: 0;
 }
 
 .hub-rail {
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   border-left: 1px solid var(--hub-line);
   background: var(--hub-surface);
+}
+
+.hub-rail .barra-scroll-vista {
   padding: 16px 18px 24px;
 }
 
@@ -694,9 +702,20 @@
 }
 
 .marco-admin .tablero {
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+}
+
+.marco-admin .tablero > .barra-scroll .barra-scroll-vista {
   padding: 16px 24px 24px;
-  overflow: auto;
+}
+
+.marco-admin .tablero > .barra-scroll .barra-scroll-vista > div {
+  display: flex !important;
+  flex-direction: column;
   gap: 16px;
+  min-height: 100%;
 }
 
 .marco-admin .tablero .metrica {

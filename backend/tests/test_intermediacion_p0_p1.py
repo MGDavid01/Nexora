@@ -4,9 +4,10 @@ from decimal import Decimal
 import pytest
 from fastapi import HTTPException
 
-from app.models.entities import Calificacion, PerfilProveedorCategoria
+from app.models.entities import Calificacion, PerfilProveedorCategoria, PerfilProveedorIntencion, PerfilProveedorRazon
 from app.models.enums import (
     EstadoEquipoComputo,
+    IntencionSolicitud,
     LadoCalificacion,
     ModalidadServicio,
     SintomaSolicitud,
@@ -17,7 +18,7 @@ from app.schemas.equipos import EquipoIn
 from app.schemas.evidencias import FotoIn
 from app.schemas.flujo import CalificacionIn, CotizacionCrearIn, InformeIn, TecnicoIn
 from app.schemas.solicitudes import SolicitudCrearIn
-from app.services.clasificacion import CATEGORIA_PARAGUAS, categoria_por_sintoma
+from app.services.clasificacion import CATEGORIA_PARAGUAS, categoria_por_sintoma, guia_publicacion
 from app.services.confianza import ficha_oferente
 from app.services.cotizaciones import cotizar, elegir_cotizacion, listar_cotizaciones
 from app.services.equipos import crear_equipo, detalle_equipo
@@ -44,6 +45,14 @@ _UBICACION = {
 
 def _vincular_categoria(sesion: SesionMemoria, perfil_id, categoria_id) -> None:
     sesion.add(PerfilProveedorCategoria(perfil_proveedor_id=perfil_id, categoria_id=categoria_id))
+
+
+def _vincular_cobertura(sesion: SesionMemoria, perfil_id, pares: list[tuple[str, str]]) -> None:
+    intenciones = {intencion for intencion, _ in pares}
+    for intencion in intenciones:
+        sesion.add(PerfilProveedorIntencion(perfil_proveedor_id=perfil_id, intencion=intencion))
+    for intencion, codigo in pares:
+        sesion.add(PerfilProveedorRazon(perfil_proveedor_id=perfil_id, intencion=intencion, razon=codigo))
 
 
 def _cerrar_servicio(sesion, cliente, empresa, tecnico, solicitud):
@@ -88,6 +97,7 @@ def test_sintoma_no_seguro_publica_en_paraguas() -> None:
     datos = SolicitudCrearIn(
         titulo="No sé qué pasa",
         descripcion="El aparato raro",
+        intencion=IntencionSolicitud.arreglar,
         sintoma=SintomaSolicitud.no_seguro,
         clasificacion_pendiente=True,
         ubicacion=_UBICACION,
@@ -96,6 +106,7 @@ def test_sintoma_no_seguro_publica_en_paraguas() -> None:
     assert salida.categoria == CATEGORIA_PARAGUAS
     assert salida.clasificacion_pendiente is True
     assert salida.sintoma == "no_seguro"
+    assert salida.intencion == "arreglar"
 
 
 def test_sintoma_sin_internet_sugiere_redes() -> None:
@@ -106,13 +117,139 @@ def test_sintoma_sin_internet_sugiere_redes() -> None:
     datos = SolicitudCrearIn(
         titulo="Sin wifi",
         descripcion="No hay internet",
+        intencion=IntencionSolicitud.arreglar,
         sintoma=SintomaSolicitud.sin_internet,
         ubicacion=_UBICACION,
     )
     salida = asyncio.run(publicar(sesion, cliente, datos))
     assert salida.categoria == "Redes"
     assert salida.clasificacion_pendiente is False
+    assert salida.intencion == "arreglar"
+    assert salida.sintoma == "sin_internet"
     assert redes.nombre == "Redes"
+
+
+def test_publicar_diagnosticar_persiste_intencion() -> None:
+    sesion = SesionMemoria()
+    cliente = _cliente(sesion)
+    _categoria(sesion)
+    salida = asyncio.run(
+        publicar(
+            sesion,
+            cliente,
+            SolicitudCrearIn(
+                titulo="Solo ver qué tiene",
+                descripcion="Que me digan qué tiene la red",
+                intencion=IntencionSolicitud.diagnosticar,
+                sintoma=SintomaSolicitud.sin_internet,
+                ubicacion=_UBICACION,
+            ),
+        )
+    )
+    assert salida.intencion == "diagnosticar"
+    assert salida.sintoma == "sin_internet"
+    assert salida.categoria == "Redes"
+    assert salida.clasificacion_pendiente is False
+
+
+def test_publicar_instalar_red_no_pendiente() -> None:
+    sesion = SesionMemoria()
+    cliente = _cliente(sesion)
+    _categoria(sesion)
+    salida = asyncio.run(
+        publicar(
+            sesion,
+            cliente,
+            SolicitudCrearIn(
+                titulo="Tendido de red",
+                descripcion="Puntos de red en el lobby",
+                intencion=IntencionSolicitud.instalar,
+                sintoma="red",
+                ubicacion=_UBICACION,
+            ),
+        )
+    )
+    assert salida.intencion == "instalar"
+    assert salida.sintoma == "red"
+    assert salida.categoria == "Redes"
+    assert salida.clasificacion_pendiente is False
+
+
+def test_publicar_asesoria_otro_paraguas() -> None:
+    sesion = SesionMemoria()
+    cliente = _cliente(sesion)
+    paraguas = _categoria(sesion)
+    paraguas.nombre = CATEGORIA_PARAGUAS
+    sesion.add(paraguas)
+    salida = asyncio.run(
+        publicar(
+            sesion,
+            cliente,
+            SolicitudCrearIn(
+                titulo="Asesoría suelta",
+                descripcion="No encaja en las opciones",
+                intencion=IntencionSolicitud.asesoria,
+                sintoma="otro",
+                ubicacion=_UBICACION,
+            ),
+        )
+    )
+    assert salida.intencion == "asesoria"
+    assert salida.sintoma == "otro"
+    assert salida.categoria == CATEGORIA_PARAGUAS
+    assert salida.clasificacion_pendiente is True
+
+
+def test_publicar_sin_intencion_se_rechaza() -> None:
+    with pytest.raises(ValueError):
+        SolicitudCrearIn(
+            titulo="Sin intención",
+            descripcion="Falta elegir",
+            sintoma=SintomaSolicitud.sin_internet,
+            ubicacion=_UBICACION,
+        )
+
+
+def test_publicar_arreglar_sin_sintoma_se_rechaza() -> None:
+    with pytest.raises(ValueError):
+        SolicitudCrearIn(
+            titulo="Sin síntoma",
+            descripcion="Falta el detalle",
+            intencion=IntencionSolicitud.arreglar,
+            ubicacion=_UBICACION,
+        )
+
+
+def test_publicar_instalar_sin_razon_se_rechaza() -> None:
+    with pytest.raises(ValueError):
+        SolicitudCrearIn(
+            titulo="Instalar",
+            descripcion="Falta la razón",
+            intencion=IntencionSolicitud.instalar,
+            ubicacion=_UBICACION,
+        )
+
+
+def test_guia_publicacion_trae_intenciones_y_razones() -> None:
+    guia = guia_publicacion()
+    valores = [item["valor"] for item in guia["intenciones"]]
+    assert valores == ["arreglar", "diagnosticar", "instalar", "asesoria"]
+    assert [item["valor"] for item in guia["sintomas"]] == [
+        "no_enciende",
+        "lento",
+        "sin_internet",
+        "error_pantalla",
+        "virus",
+        "no_seguro",
+    ]
+    assert {item["valor"] for item in guia["razones"]["instalar"]} == {"red", "camaras", "software", "pos", "otro"}
+    assert {item["valor"] for item in guia["razones"]["asesoria"]} == {
+        "compras",
+        "seguridad",
+        "respaldos",
+        "red",
+        "otro",
+    }
 
 
 def test_publicar_sin_cobertura_avisa() -> None:
@@ -128,19 +265,31 @@ def test_publicar_con_cobertura_no_avisa_limbo() -> None:
     cliente = _cliente(sesion)
     empresa, _tecnico = _empresa(sesion)
     categoria = _categoria(sesion)
-    _vincular_categoria(sesion, empresa.perfil_proveedor_id, categoria.id)
+    _vincular_cobertura(sesion, empresa.perfil_proveedor_id, [("arreglar", "sin_internet")])
     salida = asyncio.run(publicar(sesion, cliente, _datos(categoria)))
     assert salida.sin_cobertura is False
 
 
-def test_mercado_default_solo_categorias_del_proveedor() -> None:
+def test_mercado_marca_cubre_por_par() -> None:
+    sesion = SesionMemoria()
+    cliente = _cliente(sesion)
+    empresa, _tecnico = _empresa(sesion)
+    redes = _categoria(sesion)
+    _vincular_cobertura(sesion, empresa.perfil_proveedor_id, [("arreglar", "sin_internet")])
+    asyncio.run(publicar(sesion, cliente, _datos(redes)))
+    todas, _ = asyncio.run(mercado(sesion, empresa))
+    assert all(hasattr(item, "cubre") for item in todas)
+    assert [item for item in todas if item.cubre]
+
+
+def test_mercado_muestra_todas_y_marca_cobertura() -> None:
     sesion = SesionMemoria()
     cliente = _cliente(sesion)
     empresa, _tecnico = _empresa(sesion)
     redes = _categoria(sesion)
     hardware = type(redes)(nombre="Hardware")
     sesion.add(hardware)
-    _vincular_categoria(sesion, empresa.perfil_proveedor_id, redes.id)
+    _vincular_cobertura(sesion, empresa.perfil_proveedor_id, [("arreglar", "sin_internet")])
     asyncio.run(publicar(sesion, cliente, _datos(redes)))
     asyncio.run(
         publicar(
@@ -150,18 +299,37 @@ def test_mercado_default_solo_categorias_del_proveedor() -> None:
                 titulo="PC rota",
                 descripcion="No enciende",
                 categoria_id=hardware.id,
+                intencion=IntencionSolicitud.arreglar,
+                sintoma=SintomaSolicitud.no_enciende,
                 ubicacion=_UBICACION,
             ),
         )
     )
-    cubre = asyncio.run(mercado(sesion, empresa, ambito="cobertura"))
-    otras = asyncio.run(mercado(sesion, empresa, ambito="otras"))
-    todas = asyncio.run(mercado(sesion, empresa, ambito="todas"))
-    assert [item.categoria for item in cubre] == ["Redes"]
-    assert [item.categoria for item in otras] == ["Hardware"]
+    todas, _ = asyncio.run(mercado(sesion, empresa))
     assert {item.categoria for item in todas} == {"Redes", "Hardware"}
-    assert cubre[0].cubre_categoria is True
-    assert otras[0].cubre_categoria is False
+    cubre = [item for item in todas if item.cubre]
+    assert [item.categoria for item in cubre] == ["Redes"]
+    filtradas, _ = asyncio.run(mercado(sesion, empresa, sintomas=["no_enciende"]))
+    assert len(filtradas) == 1
+    assert filtradas[0].categoria == "Hardware"
+
+
+def test_aviso_nueva_usa_pedido_no_categoria(monkeypatch: pytest.MonkeyPatch) -> None:
+    capturados: list[dict] = []
+
+    async def fake_aviso(**kwargs):
+        capturados.append(kwargs)
+
+    monkeypatch.setattr("app.services.avisos_negocio.aviso_solicitud_nueva", fake_aviso)
+    sesion = SesionMemoria()
+    cliente = _cliente(sesion)
+    empresa, _tecnico = _empresa(sesion)
+    categoria = _categoria(sesion)
+    _vincular_cobertura(sesion, empresa.perfil_proveedor_id, [("arreglar", "sin_internet")])
+    asyncio.run(publicar(sesion, cliente, _datos(categoria)))
+    assert capturados
+    assert "categoria" not in capturados[0]
+    assert "pedido" in capturados[0]
 
 
 def test_aviso_solicitud_nueva_se_dispara(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -175,7 +343,7 @@ def test_aviso_solicitud_nueva_se_dispara(monkeypatch: pytest.MonkeyPatch) -> No
     cliente = _cliente(sesion)
     empresa, _tecnico = _empresa(sesion)
     categoria = _categoria(sesion)
-    _vincular_categoria(sesion, empresa.perfil_proveedor_id, categoria.id)
+    _vincular_cobertura(sesion, empresa.perfil_proveedor_id, [("arreglar", "sin_internet")])
     asyncio.run(publicar(sesion, cliente, _datos(categoria)))
     assert empresa.correo in llamados
 
@@ -203,6 +371,8 @@ def test_ficha_minima_equipo_y_expediente() -> None:
                 titulo="No enciende",
                 descripcion="La laptop del almacén",
                 categoria_id=categoria.id,
+                intencion=IntencionSolicitud.arreglar,
+                sintoma=SintomaSolicitud.no_enciende,
                 equipo_ids=[equipo.id],
                 fotos=[FotoIn(url="/uploads/falla.jpg", public_id="falla")],
                 ubicacion=_UBICACION,
@@ -232,7 +402,14 @@ def test_ficha_confianza_solo_promedio_manual() -> None:
         publicar(
             sesion,
             cliente,
-            SolicitudCrearIn(titulo="Otra", descripcion="Otra", categoria_id=categoria.id, ubicacion=_UBICACION),
+            SolicitudCrearIn(
+                titulo="Otra",
+                descripcion="Otra",
+                categoria_id=categoria.id,
+                intencion=IntencionSolicitud.arreglar,
+                sintoma=SintomaSolicitud.sin_internet,
+                ubicacion=_UBICACION,
+            ),
         )
     )
     asyncio.run(decidir(sesion, empresa, otra.id, aceptar=True))
@@ -398,6 +575,8 @@ def test_informe_guarda_fotos_y_equipos() -> None:
                 titulo="Red",
                 descripcion="Cae",
                 categoria_id=categoria.id,
+                intencion=IntencionSolicitud.arreglar,
+                sintoma=SintomaSolicitud.sin_internet,
                 equipo_ids=[equipo.id],
                 ubicacion=_UBICACION,
             ),

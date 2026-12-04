@@ -285,6 +285,8 @@ def _fila_lista(solicitud: Solicitud, grafo: _Grafo) -> TrabajoListaOut:
         cliente=nombre_cliente,
         perfil_cliente_id=solicitud.perfil_cliente_id,
         categoria=categoria.nombre if categoria else "",
+        intencion=solicitud.intencion,
+        sintoma=solicitud.sintoma,
         etapa=etapa,
         estado_solicitud=solicitud.estado,
         cierre="cerrado" if solicitud.estado == EstadoSolicitud.cerrada else "abierto",
@@ -318,6 +320,9 @@ def _solicitud_out(solicitud: Solicitud, grafo: _Grafo) -> SolicitudTrabajoOut:
         dirigida_a_perfil_proveedor_id=solicitud.dirigida_a_perfil_proveedor_id,
         datos_cerrados=solicitud.datos_cerrados,
         creado_en=solicitud.creado_en,
+        clasificacion_pendiente=bool(getattr(solicitud, "clasificacion_pendiente", False)),
+        intencion=getattr(solicitud, "intencion", None) or "arreglar",
+        sintoma=getattr(solicitud, "sintoma", None),
         ubicacion=UbicacionTrabajoOut.model_validate(ubicacion, from_attributes=True) if ubicacion else None,
     )
 

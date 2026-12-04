@@ -90,6 +90,9 @@ class SolicitudTrabajoOut(BaseModel):
     dirigida_a_perfil_proveedor_id: UUID | None
     datos_cerrados: bool
     creado_en: datetime | None
+    clasificacion_pendiente: bool = False
+    intencion: str = "arreglar"
+    sintoma: str | None = None
     ubicacion: UbicacionTrabajoOut | None
 
 
@@ -188,6 +191,8 @@ class TrabajoListaOut(BaseModel):
     cliente: str
     perfil_cliente_id: UUID
     categoria: str
+    intencion: str = "arreglar"
+    sintoma: str | None = None
     etapa: EtapaTrabajo
     estado_solicitud: EstadoSolicitud
     cierre: CierreTrabajo

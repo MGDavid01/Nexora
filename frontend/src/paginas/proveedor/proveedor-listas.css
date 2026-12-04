@@ -37,6 +37,14 @@
   min-height: 0;
 }
 
+.vista-lista.sol-mapa-vista .vl-filtro-ambito [data-slot="select-trigger"] {
+  max-width: 12.5rem;
+}
+
+.filtro-ambito-menu {
+  min-width: 12.5rem;
+}
+
 .sol-mapa-cuerpo {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 400px);
@@ -103,7 +111,9 @@
 .sol-mapa-lista {
   min-width: 0;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
   border-left: 1px solid var(--vl-line, var(--borde));
   background: var(--vl-surface, var(--superficie));
 }

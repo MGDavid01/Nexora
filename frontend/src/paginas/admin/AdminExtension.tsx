@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { FileBarChartIcon, PlusIcon } from "lucide-react";
+import { FileBarChartIcon, PercentIcon, PlusIcon } from "lucide-react";
 import {
   altaDispositivoAdmin,
   asignarDispositivoAdmin,
@@ -48,6 +48,7 @@ import {
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Desplegable } from "../../components/Desplegable";
+import { DialogoTarifaAlquiler } from "./DialogosTarifa";
 
 type ColDispositivo = "dispositivo" | "estatus" | "conexion" | "asignado" | "acciones";
 type FiltroEstatusDisp = "todos" | Dispositivo["estatus"];
@@ -88,6 +89,7 @@ export function DispositivosAdmin() {
   const orden = useOrden<ColDispositivo>("dispositivo", "asc", []);
 
   const [altaAbierta, setAltaAbierta] = useState(false);
+  const [tarifaAbierta, setTarifaAbierta] = useState(false);
   const [identificador, setIdentificador] = useState("");
   const [nombreAlta, setNombreAlta] = useState("");
   const [claveNueva, setClaveNueva] = useState<string | null>(null);
@@ -102,10 +104,16 @@ export function DispositivosAdmin() {
 
   const acciones = useMemo(
     () => (
-      <Button type="button" size="sm" onClick={() => setAltaAbierta(true)}>
-        <PlusIcon data-icon="inline-start" />
-        Alta en pool
-      </Button>
+      <>
+        <Button type="button" size="sm" variant="outline" onClick={() => setTarifaAbierta(true)}>
+          <PercentIcon data-icon="inline-start" />
+          Tarifa N %
+        </Button>
+        <Button type="button" size="sm" onClick={() => setAltaAbierta(true)}>
+          <PlusIcon data-icon="inline-start" />
+          Alta en pool
+        </Button>
+      </>
     ),
     [],
   );
@@ -423,6 +431,14 @@ export function DispositivosAdmin() {
           )}
         </DialogContent>
       </Dialog>
+
+      <DialogoTarifaAlquiler
+        abierto={tarifaAbierta}
+        onCerrar={() => setTarifaAbierta(false)}
+        onGuardado={(porcentaje) =>
+          setAviso({ tono: "ok", texto: `Tarifa N actualizada al ${Number(porcentaje)} %.` })
+        }
+      />
 
       <Dialog open={asignando !== null} onOpenChange={cerrarAsignar}>
         <DialogContent className="sm:max-w-md" showCloseButton>
