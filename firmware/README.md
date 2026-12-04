@@ -1,6 +1,9 @@
 # Firmware ESP32 — canal de voz RN-019 (N4)
 
 El aparato habla con `POST /api/v1/aparato/autorizar`, latido, datos, comandos y `POST /api/v1/aparato/voz`.
+Para pruebas de transmisión, `POST /api/v1/aparato/prueba` recibe
+`{"mac":"AA:BB:CC:DD:EE:FF","datos":{...}}` sin autenticación y devuelve los
+datos recibidos. Solo valida el formato del MAC; no lo uses en producción.
 
 Sin hardware ni credenciales de STT/TTS el backend usa mocks. **No usa DeepSeek** (D9 queda fuera).
 

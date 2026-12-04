@@ -1,7 +1,9 @@
+import re
 from datetime import datetime
+from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class AutorizarAparatoIn(BaseModel):
@@ -26,6 +28,25 @@ class DatoAparatoOut(BaseModel):
     ultimo_dato: str | None
     ultimo_dato_en: datetime | None
     online: bool
+
+
+class PruebaAparatoIn(BaseModel):
+    mac: str = Field(min_length=17, max_length=17)
+    datos: dict[str, Any] = Field(default_factory=dict, max_length=64)
+
+    @field_validator("mac")
+    @classmethod
+    def validar_mac(cls, value: str) -> str:
+        mac = value.replace("-", ":").upper()
+        if re.fullmatch(r"[0-9A-F]{2}(?::[0-9A-F]{2}){5}", mac) is None:
+            raise ValueError("El MAC debe tener formato XX:XX:XX:XX:XX:XX")
+        return mac
+
+
+class PruebaAparatoOut(BaseModel):
+    recibido: bool
+    mac: str
+    datos: dict[str, Any]
 
 
 class ComandoAparatoIn(BaseModel):

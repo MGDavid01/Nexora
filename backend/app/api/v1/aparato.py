@@ -12,6 +12,8 @@ from app.schemas.aparato import (
     ComandoAparatoOut,
     DatoAparatoIn,
     DatoAparatoOut,
+    PruebaAparatoIn,
+    PruebaAparatoOut,
     VozAparatoIn,
     VozAparatoOut,
 )
@@ -47,6 +49,11 @@ AparatoActual = Annotated[DispositivoEsp32, Depends(dispositivo_actual)]
 @router.post("/autorizar", response_model=AutorizarAparatoOut)
 async def autorizar_aparato(datos: AutorizarAparatoIn, session: SessionDep) -> AutorizarAparatoOut:
     return await autorizar(session, datos)
+
+
+@router.post("/prueba", response_model=PruebaAparatoOut)
+async def probar_ingreso_aparato(datos: PruebaAparatoIn) -> PruebaAparatoOut:
+    return PruebaAparatoOut(recibido=True, mac=datos.mac, datos=datos.datos)
 
 
 @router.post("/latido", response_model=DatoAparatoOut)

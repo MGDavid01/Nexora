@@ -81,11 +81,38 @@ pnpm dev
 
 Abrir: http://localhost:5173
 
+## 5. Puente MCP de Xiaozhi (si se usa el ESP32)
+
+El puente se ejecuta como proceso independiente del backend y mantiene la
+conexión WebSocket con Xiaozhi. Desde la carpeta del proyecto, prepara su
+entorno una sola vez:
+
+```powershell
+cd INTEGRACION_FASTAPI_XIAOZHI_MCP
+Copy-Item .env.mcp.example .env
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-mcp.txt
+```
+
+Edita `INTEGRACION_FASTAPI_XIAOZHI_MCP/.env` con el enlace MCP de Xiaozhi y las
+credenciales del ESP32. No guardes esos secretos en el archivo de ejemplo ni
+los subas al repositorio.
+
+Cada vez que uses el dispositivo, abre otra terminal desde la raíz de Nexora y
+ejecuta:
+
+```powershell
+.\INTEGRACION_FASTAPI_XIAOZHI_MCP\iniciar_mcp.ps1
+```
+
+Mantén la terminal abierta. El backend debe estar activo en
+`http://127.0.0.1:8000`; detén el puente con `Ctrl+C`.
+
 ---
 
 ## Apagar
 
-1. `Ctrl + C` en frontend y backend.
+1. `Ctrl + C` en frontend, backend y puente MCP (si está activo).
 2. Opcional — apagar la base:
 
 ```powershell
@@ -99,7 +126,8 @@ podman compose -f backend/compose.yaml down
 1. Base (paso 1), si no está encendida.
 2. Backend (paso 3). Si la base está vacía: `python -m app.seed`.
 3. Frontend (paso 4).
-4. http://localhost:5173
+4. Puente MCP (paso 5), si se usa Xiaozhi/ESP32.
+5. http://localhost:5173
 
 ---
 

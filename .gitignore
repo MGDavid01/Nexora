@@ -43,3 +43,11 @@ AGENTS.md
 prototipos/
 skills-lock.json
 .agents/
+
+#Weas del ESP32
+.INTEGRACION_FASTAPI_XIAOZHI_MCP/
+iniciar_mcp.ps1
+mcp_pipe.py 
+my_server.py
+README.md
+requirements-mcp.txt
